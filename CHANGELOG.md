@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.57.0 – Personen: fährt Auto
+- Presence Card: statt „Zuhause“/„Unterwegs“ erscheint ein **animiertes Auto**, solange das Handy der Person mit **Android Auto** verbunden ist – der Sensor der Companion App wird automatisch gefunden; je Person mit `driving: binary_sensor.…` änderbar oder mit `driving: false` abschaltbar
+
 ## 1.56.0 – Gasgrill: Wissen aus der Bedienungsanleitung
 - Gas Grill Card: zeigt die **Ist-Temperatur**, nach der der Grill regelt – bei Indirekt und Low & Slow ist das Fühler F4 (Integration ab 0.15.0, sonst Garraumfühler)
 - In Indirekt und Low & Slow erscheint **F4 als „Garraumfühler“** statt als Kerntemperaturfühler, mit Hinweis zur Platzierung

@@ -418,6 +418,8 @@ export interface PresencePersonConfig {
   battery?: string;
   /** Ladestatus (sonst automatisch) */
   charging?: string;
+  /** Sensor „fährt Auto“ (Standard: Android Auto des Handys, automatisch); false = aus */
+  driving?: string | false;
 }
 
 export interface PresenceCardConfig {

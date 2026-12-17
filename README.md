@@ -1023,6 +1023,8 @@ entity: vacuum.roborock_s8_maxv_ultra
 
 - **Personen** als Foto-Kacheln: Zuhause (grüner Punkt) / Unterwegs (Foto entsättigt) / Zone, „seit 2 Std“
 - **Handy-Akku** automatisch über den Device-Tracker der Person (Companion App) – rot unter 20 %, ⚡ beim Laden
+- **Fährt Auto**: animiertes Auto statt „Zuhause“/„Unterwegs“, solange das Handy mit Android Auto verbunden ist (Sensor „Android Auto“ in der
+  Companion App aktivieren, wird automatisch gefunden; anderer Sensor je Person mit `driving: binary_sensor.…`, aus mit `driving: false`)
 - **Haustür / Nuki Opener**: zum Öffnen **halten** (0,9 s, Fortschrittsring – kein versehentliches Öffnen), „Geöffnet“ als Rückmeldung;
   `open_confirm: tap` öffnet per Tippen
 - **Ring to Open** an/aus (Opener: `lock.unlock` / `lock.lock`), beim Türschloss „Abschließen“
@@ -1405,7 +1407,7 @@ glow, smooth color transitions, animations), shipped as a single HACS download:
 - `custom:ha-router-card` – router (FRITZ!Box, TP-Link …): online state, throughput, line, CPU/RAM, Wi-Fi switches with guest QR, devices on the network, reconnect/restart, firmware update
 - `custom:ha-energy-week-card` – energy week: this week vs. last week, cost, peak day, share per consumer, month view
 - `custom:ha-vacuum-card` – robot vacuum with live map, tap rooms on the map for room cleaning, controls, modes, maintenance
-- `custom:ha-presence-card` – people as photo tiles (home/away, phone battery and charging found automatically) plus front door: hold to open (Nuki Opener), Ring to Open, doorbell
+- `custom:ha-presence-card` – people as photo tiles (home/away, animated car while connected to Android Auto, phone battery and charging found automatically) plus front door: hold to open (Nuki Opener), Ring to Open, doorbell
 - `custom:ha-alert-card` – alerts that only appear when something is going on (window open, vacuum error, low battery …), hidden otherwise
 - `custom:ha-energy-card` – animated energy flow between solar, battery, grid and home plus individual consumers (power-flow-card-plus compatible config)
 - `custom:ha-climate-overview-card` – all climate devices at a glance

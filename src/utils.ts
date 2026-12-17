@@ -880,6 +880,18 @@ export const phoneSensors = (states: Record<string, HassEntity>, entities: Regis
   return out;
 };
 
+/** Handy mit dem Auto verbunden? Findet „Android Auto“ (Companion App) bzw. CarPlay über das Handy der Person. */
+export const carSensor = (states: Record<string, HassEntity>, entities: RegistryEntities | undefined, trackers: string[]): string | undefined => {
+  const match = (id: string) => /^binary_sensor\..*(android_auto|carplay)$/.test(id) && !!states[id];
+  for (const tracker of trackers) {
+    const device = entities?.[tracker]?.device_id;
+    const id = device ? Object.values(entities!).filter((e) => e.device_id === device).map((e) => e.entity_id).find(match)
+      : [`binary_sensor.${tracker.split(".")[1]}_android_auto`].find(match);
+    if (id) return id;
+  }
+  return undefined;
+};
+
 /** Lädt das Handy? (binary_sensor an, Ladeart ≠ none, Akkustatus „charging“/„full“) */
 export const isCharging = (st?: HassEntity): boolean => {
   if (!st || UNAVAILABLE.includes(st.state)) return false;

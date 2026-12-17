@@ -4,7 +4,7 @@ import type { HassEntity, HomeAssistant, PresenceCardConfig, PresencePersonConfi
 import { localize } from "./localize/localize";
 import { cardStyles } from "./styles";
 import { DOCS_URL } from "./shared";
-import { batteryIcon, doorDevices, doorKind, initials, isCharging, phoneSensors, UNAVAILABLE } from "./utils";
+import { batteryIcon, carSensor, doorDevices, doorKind, initials, isCharging, phoneSensors, UNAVAILABLE } from "./utils";
 import "./presence-editor";
 
 (window as any).customCards = (window as any).customCards || [];
@@ -29,6 +29,7 @@ interface PersonView {
   name: string;
   battery?: HassEntity;
   charging?: HassEntity;
+  driving?: HassEntity;
 }
 
 @customElement("ha-presence-card")
@@ -92,11 +93,13 @@ export class HaPresenceCard extends LitElement {
       const auto = cfg.battery && cfg.charging ? {} : phoneSensors(hass.states, hass.entities, st?.attributes.device_trackers ?? []);
       const battery = cfg.battery ?? auto.battery;
       const charging = cfg.charging ?? auto.charging;
+      const driving = cfg.driving === false ? undefined : cfg.driving ?? carSensor(hass.states, hass.entities, st?.attributes.device_trackers ?? []);
       return {
         entity: cfg.entity, st,
         name: cfg.name ?? st?.attributes.friendly_name ?? cfg.entity.split(".")[1],
         battery: battery ? hass.states[battery] : undefined,
         charging: charging ? hass.states[charging] : undefined,
+        driving: driving ? hass.states[driving] : undefined,
       };
     });
   }
@@ -119,7 +122,7 @@ export class HaPresenceCard extends LitElement {
     if (!changed.has("hass") || changed.size > 1) return true;
     const old = changed.get("hass") as HomeAssistant | undefined;
     if (!old || !this._config) return true;
-    const ids = this._persons().flatMap((p) => [p.entity, p.battery?.entity_id, p.charging?.entity_id]);
+    const ids = this._persons().flatMap((p) => [p.entity, p.battery?.entity_id, p.charging?.entity_id, p.driving?.entity_id]);
     if (this._config.lock) {
       const d = this._door();
       ids.push(this._config.lock, d.doorbell?.entity_id, d.battery?.entity_id);
@@ -250,13 +253,14 @@ export class HaPresenceCard extends LitElement {
     const stateValue = st?.state ?? "unavailable";
     const home = stateValue === "home";
     const unknown = UNAVAILABLE.includes(stateValue);
-    const where = home ? this._t("home") : stateValue === "not_home" ? this._t("away") : unknown ? this._t("unknown") : stateValue;
+    const driving = p.driving?.state === "on";
+    const where = driving ? this._t("driving") : home ? this._t("home") : stateValue === "not_home" ? this._t("away") : unknown ? this._t("unknown") : stateValue;
     const pic: string | undefined = st?.attributes.entity_picture;
     const showBattery = this._config!.show_battery !== false && p.battery && !UNAVAILABLE.includes(p.battery.state);
     const level = showBattery ? Math.round(Number(p.battery!.state)) : NaN;
     const charging = isCharging(p.charging) || p.battery?.attributes.is_charging === true;
     const since = this._since(st);
-    return html`<button class="tile person ${home ? "home" : unknown ? "unknown" : "away"} ${pic ? "" : "no-pic"}"
+    return html`<button class="tile person ${home ? "home" : unknown ? "unknown" : "away"} ${driving ? "driving" : ""} ${pic ? "" : "no-pic"}"
       title=${`${p.name}: ${where}`} @click=${() => this._moreInfo(p.entity)}>
       ${pic ? html`<img class="photo" src=${pic} alt="" loading="lazy" draggable="false">`
         : html`<span class="avatar">${initials(p.name)}</span>`}
@@ -266,7 +270,8 @@ export class HaPresenceCard extends LitElement {
           <ha-icon .icon=${batteryIcon(level, charging)}></ha-icon>${level} %</span>` : nothing}
       <span class="info">
         <span class="name">${p.name}</span>
-        <span class="where"><span class="dot"></span><span class="where-text">${where}</span>${since && !unknown ? html`<span class="since">· ${since}</span>` : nothing}</span>
+        ${driving ? html`<span class="where drive" role="img" aria-label=${where}><ha-icon icon="mdi:car-side"></ha-icon></span>`
+          : html`<span class="where"><span class="dot"></span><span class="where-text">${where}</span>${since && !unknown ? html`<span class="since">· ${since}</span>` : nothing}</span>`}
       </span>
     </button>`;
   }
@@ -365,6 +370,18 @@ export class HaPresenceCard extends LitElement {
     .person.home .dot { background: var(--success-color, #43a047); }
     .person.home .dot::after { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; border: 2px solid var(--success-color, #43a047); animation: ping 2.4s ease-out infinite; }
     @keyframes ping { 0% { transform: scale(1); opacity: 0.9; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+    /* Fährt Auto: Auto federt, Fahrtwind und Straße laufen nach hinten */
+    .person.driving .photo, .person.driving .avatar { filter: none; opacity: 1; }
+    .drive { position: relative; align-self: flex-start; width: 58px; height: 25px; overflow: hidden; opacity: 1; }
+    .drive ha-icon { position: absolute; left: 18px; bottom: -3px; --mdc-icon-size: 26px; display: flex; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+      animation: drive-bob 0.5s ease-in-out infinite; }
+    .drive::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 8px; opacity: 0;
+      background: linear-gradient(#fff, #fff) 0 0 / 14px 2px no-repeat, linear-gradient(#fff, #fff) 5px 100% / 9px 2px no-repeat; animation: drive-wind 0.8s linear infinite; }
+    .drive::after { content: ""; position: absolute; left: 0; right: -14px; bottom: 0; height: 2px;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.85) 0 8px, transparent 8px 14px); animation: drive-road 0.45s linear infinite; }
+    @keyframes drive-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+    @keyframes drive-wind { 0% { transform: translateX(6px); opacity: 0; } 40% { opacity: 0.85; } 100% { transform: translateX(-8px); opacity: 0; } }
+    @keyframes drive-road { to { transform: translateX(-14px); } }
     .battery { position: absolute; top: 7px; right: 7px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px 2px 4px; border-radius: 999px;
       font-size: 11.5px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.42); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
     .battery ha-icon { --mdc-icon-size: 15px; }
@@ -415,6 +432,9 @@ export class HaPresenceCard extends LitElement {
 
     ha-card.anim-reduced .dot::after, ha-card.anim-off .dot::after, ha-card.anim-reduced .battery ha-icon, ha-card.anim-off .battery ha-icon,
     ha-card.anim-off .door-ring ha-icon, ha-card.anim-off .door-ring::after { animation: none !important; }
+    ha-card.anim-off .drive ha-icon, ha-card.anim-off .drive::before, ha-card.anim-off .drive::after,
+    ha-card.anim-reduced .drive::before { animation: none !important; }
+    @media (prefers-reduced-motion: reduce) { .drive ha-icon, .drive::before, .drive::after { animation: none; } }
     ha-card.anim-off .photo, ha-card.anim-off .door { transition: none; }
   `];
 }

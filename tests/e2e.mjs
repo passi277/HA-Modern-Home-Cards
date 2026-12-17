@@ -650,6 +650,21 @@ rendered >= 12 ? ok(`${rendered} Karten gerendert`) : fail(`nur ${rendered} Kart
     && ma?.where === "Unterwegs" && /away/.test(ma.cls) && ma.battery === "15 %" && /low/.test(ma.batteryCls) && ma.avatar === "B"
     ? ok("Personen: Zuhause/Unterwegs, Handy-Akku automatisch (lädt / schwach), Initialen ohne Foto") : fail(`Personen: ${JSON.stringify(persons)}`);
 
+  const drive = await card.evaluate(async (c) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const h = c.hass;
+    const look = () => { const t = c.shadowRoot.querySelector(".person"); const i = t.querySelector(".drive ha-icon");
+      return { car: !!i, text: t.querySelector(".where-text")?.textContent, title: t.title, anim: i && getComputedStyle(i).animationName }; };
+    c.hass = { ...h, states: { ...h.states, "binary_sensor.alex_handy_android_auto": { ...h.states["binary_sensor.alex_handy_android_auto"], state: "on" } } };
+    await wait(100);
+    const on = look();
+    c.hass = h;
+    await wait(100);
+    return { on, off: look() };
+  });
+  drive.on.car && !drive.on.text && /Fährt Auto/.test(drive.on.title) && drive.on.anim === "drive-bob" && !drive.off.car && drive.off.text === "Zuhause"
+    ? ok("Personen: animiertes Auto bei Android Auto, danach wieder Zuhause") : fail(`Fährt Auto: ${JSON.stringify(drive)}`);
+
   const main = await card.evaluateHandle((c) => c.shadowRoot.querySelector(".door-main"));
   const box = await main.boundingBox();
   const status = () => card.evaluate((c) => c.shadowRoot.querySelector(".door-status").textContent.trim());

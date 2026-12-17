@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntity } from "../src/types";
 import {
-  batteryHoursLeft, consumerGrid, formatHours, integratePower, statsEnergy, flowLpm, timerInfo, formatRemaining, rangeStatus, phDose, poolRuntimeRecommendation, cameraFeatures, wifiQuality, optionStyle, musicModes, isMusicEffect, energyFlows, formatPower, powerWatts, alertActive, batteryShoppingList, clockMinutes, upcomingPickups, wasteStyle, batteryIcon, doorDevices, doorKind, initials, isCharging, phoneSensors, brightnessPct, contactType, calibrationTransform, roomsFromMap, roomIcon, areaBatteries, batteryInfo, batteryNotesFor, mowerFeatures, mowerPhase, mowerSummaryFeatures, nextRunTime, counterSince, mowerMood, soilFeatures, rainFeatures, isRaining, stateSegments, mapGeometry, mowerAreas, polygonSize, extendTrail, presetActive, presetData, DEFAULT_LIGHT_PRESETS, activityIcon, activityLabel, guessControlDevice, guessVolumeDevice, coverIcon, datetimeParts, nextOccurrence, coverPosition, skyPhase, sunPlacement, weatherOverlay, editorOptions, isNoEffect, lightEditorOptions, segmentIds, detectDeviceType, kelvinToRgb, lightColor, relatedScenes, supportsColor, supportsColorTemp, dewPoint, nextSwitch, parseSchedule, scheduleTempAt, durationToSeconds, effectiveAction, etaMinutes, inferAction, isActive, modeColor,
+  batteryHoursLeft, consumerGrid, formatHours, integratePower, statsEnergy, flowLpm, timerInfo, formatRemaining, rangeStatus, phDose, poolRuntimeRecommendation, cameraFeatures, wifiQuality, optionStyle, musicModes, isMusicEffect, energyFlows, formatPower, powerWatts, alertActive, batteryShoppingList, clockMinutes, upcomingPickups, wasteStyle, batteryIcon, doorDevices, doorKind, initials, isCharging, carSensor, phoneSensors, brightnessPct, contactType, calibrationTransform, roomsFromMap, roomIcon, areaBatteries, batteryInfo, batteryNotesFor, mowerFeatures, mowerPhase, mowerSummaryFeatures, nextRunTime, counterSince, mowerMood, soilFeatures, rainFeatures, isRaining, stateSegments, mapGeometry, mowerAreas, polygonSize, extendTrail, presetActive, presetData, DEFAULT_LIGHT_PRESETS, activityIcon, activityLabel, guessControlDevice, guessVolumeDevice, coverIcon, datetimeParts, nextOccurrence, coverPosition, skyPhase, sunPlacement, weatherOverlay, editorOptions, isNoEffect, lightEditorOptions, segmentIds, detectDeviceType, kelvinToRgb, lightColor, relatedScenes, supportsColor, supportsColorTemp, dewPoint, nextSwitch, parseSchedule, scheduleTempAt, durationToSeconds, effectiveAction, etaMinutes, inferAction, isActive, modeColor,
   llmEvents, llmCategory, snapshotMediaId, dayGroups, homeBatteryFeatures, batteryEta, batteryStatusKey,
   nextPickups, eventStart, daysUntil, offlineDevices, platformName,
   routerFeatures, routerClients, clientIcon, formatKbit, wifiLabel,
@@ -435,6 +435,14 @@ describe("presence", () => {
     expect(phoneSensors(states, entities, ["device_tracker.bens"])).toEqual({ battery: "sensor.ben_s24_battery_level", charging: "sensor.ben_s24_charger_type" });
     expect(phoneSensors(states, entities, ["device_tracker.alex_handy"])).toEqual({ battery: "sensor.alex_handy_battery_level", charging: "binary_sensor.alex_handy_is_charging" });
     expect(phoneSensors(states, undefined, [])).toEqual({});
+  });
+  it("finds the Android Auto sensor of the phone", () => {
+    const s = { ...states, ...Object.fromEntries([entity("binary_sensor.ben_s24_android_auto", "on"), entity("binary_sensor.alex_handy_android_auto", "off")].map((e) => [e.entity_id, e])) };
+    const r = { ...entities, "binary_sensor.ben_s24_android_auto": reg("binary_sensor.ben_s24_android_auto", "phone_m") };
+    expect(carSensor(s, r, ["device_tracker.bens"])).toBe("binary_sensor.ben_s24_android_auto");
+    expect(carSensor(s, r, ["device_tracker.alex_handy"])).toBe("binary_sensor.alex_handy_android_auto");
+    expect(carSensor(states, entities, ["device_tracker.bens"])).toBeUndefined();
+    expect(carSensor(states, undefined, [])).toBeUndefined();
   });
   it("detects charging and picks battery icons", () => {
     expect(isCharging(states["sensor.ben_s24_charger_type"])).toBe(true);

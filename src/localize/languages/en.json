@@ -578,6 +578,7 @@
   "presence": {
     "home": "Home",
     "away": "Away",
+    "driving": "Driving",
     "unknown": "Unknown",
     "just_now": "now",
     "min": "min",
@@ -615,7 +616,7 @@
     "open_action": "Instead of lock.open: script/button",
     "doorbell": "Doorbell sensor (otherwise automatic)",
     "columns": "Tiles per row",
-    "hint": "Phone battery and charging state are found automatically via the person's device tracker (Companion app). Doorbell and battery warning come automatically from the lock device."
+    "hint": "Phone battery and charging state are found automatically via the person's device tracker (Companion app). If “Android Auto” is enabled there, an animated car appears while driving. Doorbell and battery warning come automatically from the lock device."
   },
   "alert": {
     "window_open": "Window open",

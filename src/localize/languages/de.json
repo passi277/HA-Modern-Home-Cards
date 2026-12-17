@@ -595,6 +595,7 @@
   "presence": {
     "home": "Zuhause",
     "away": "Unterwegs",
+    "driving": "Fährt Auto",
     "unknown": "Unbekannt",
     "just_now": "gerade",
     "min": "Min",
@@ -632,7 +633,7 @@
     "open_action": "Statt lock.open: Skript/Button",
     "doorbell": "Klingel-Sensor (sonst automatisch)",
     "columns": "Kacheln pro Zeile",
-    "hint": "Handy-Akku und Ladestatus werden automatisch über den Device-Tracker der Person gefunden (Companion App). Klingel und Batterie-Warnung kommen automatisch vom Schloss-Gerät."
+    "hint": "Handy-Akku und Ladestatus werden automatisch über den Device-Tracker der Person gefunden (Companion App). Ist dort „Android Auto“ aktiv, erscheint beim Fahren ein animiertes Auto. Klingel und Batterie-Warnung kommen automatisch vom Schloss-Gerät."
   },
   "alert": {
     "window_open": "Fenster offen",
