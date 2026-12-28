@@ -1,7 +1,8 @@
 import type { HomeAssistant } from "./types";
 
 /** Sensoren des Profils (translation_key der Integration track_radar) */
-export const PROFILE_KEYS = ["followers", "tracks", "total_plays", "known_supporters", "new_supporters", "superfans", "comment_hotspots"] as const;
+export const PROFILE_KEYS = ["followers", "tracks", "total_plays", "known_supporters", "new_supporters", "superfans", "comment_hotspots",
+  "scene_tracks", "scene_tags", "niche_tags", "tag_suggestions", "tag_mistakes"] as const;
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 
 export interface RadarTrack { device: string; name: string; plays?: string; like_rate?: string }
@@ -9,6 +10,19 @@ export interface RadarEntities { profile: Partial<Record<ProfileKey, string>>; t
 
 export interface SupporterRow { name: string; url: string | null; followers: number | null; liked: string[]; reposted: string[]; new_since: string | null }
 export interface HotspotRow { track: string; url: string | null; start: string; end: string; people: number }
+
+export type TagStatus = "above" | "below" | "unclear" | "too_little_data";
+export interface TagRow { tag: string; tracks: number; artists: number; ratio: number | null; low: number | null; high: number | null; status: TagStatus; own_tracks: number }
+export interface TagAdvice { tag: string; reason: string; status: TagStatus; ratio: number | null; tracks: number | null }
+export interface TagMistake { found: string[]; suggestion: string }
+export interface AdviceRow { track: string; url: string | null; tags: TagAdvice[]; review: TagAdvice[]; mistakes: TagMistake[]; enough: boolean }
+
+/** Tags zum Einfügen bei SoundCloud: mehrteilige in Anführungszeichen */
+export const tagText = (tags: TagAdvice[]): string =>
+  tags.map(({ tag }) => (/\s/.test(tag) ? `"${tag.replace(/"/g, "")}"` : tag)).join(" ");
+
+/** Neu gegenüber den heutigen Tags des Tracks */
+export const isNewTag = (t: TagAdvice): boolean => !t.reason.startsWith("keep");
 
 /** Sammelt die Entitäten der Integration. Bei mehreren Profilen entscheidet `entity`. */
 export const radarEntities = (hass: HomeAssistant, entity?: string): RadarEntities => {

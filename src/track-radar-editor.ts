@@ -4,7 +4,7 @@ import type { HomeAssistant, TrackRadarCardConfig } from "./types";
 import { CARD_VERSION } from "./const";
 import { localize } from "./localize/localize";
 
-const SHOW = ["chart", "tracks", "supporters", "hotspots"] as const;
+const SHOW = ["chart", "tracks", "scene", "supporters", "hotspots"] as const;
 
 /** Visueller Editor: Titel, Profil, Zeitraum, Zeilen, Bereiche. */
 @customElement("ha-track-radar-card-editor")

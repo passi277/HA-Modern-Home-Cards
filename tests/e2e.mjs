@@ -1541,6 +1541,15 @@ colorFails.length ? fail(`Farbe folgt nicht dem Modus: ${colorFails.join(", ")}`
   all === 8 && fresh.join() === "DJ Beispiel" ? ok("Track Radar: alle anzeigen, Liste „Neu“") : fail(`Track Radar Listen: ${all} ${fresh}`);
   await click('[data-days="7"]');
   (await R((r) => !!r.querySelector(".plot .line"))) ? ok("Track Radar: 7-Tage-Verlauf") : fail("Track Radar: 7-Tage-Verlauf");
+  const adv = await R((r) => ({ tags: [...r.querySelectorAll(".tag")].map((t) => t.textContent.trim()), fresh: r.querySelectorAll(".tag.new").length, warn: r.querySelector(".mistake")?.textContent ?? "" }));
+  adv.tags.join() === "Demo Techno,Schranz,Beispielcore,Muster" && adv.fresh === 3 && /„Demo“ \+ „Techno“/.test(adv.warn) ? ok("Track Radar: Tag-Empfehlung und Tag-Fehler") : fail(`Track Radar Tags: ${JSON.stringify(adv)}`);
+  await click("[data-copy]");
+  /Kopiert/.test(await R((r) => r.querySelector("[data-copy]").textContent)) ? ok("Track Radar: Tags kopiert") : fail("Track Radar: Tags kopieren");
+  await click('[data-scene="scene_tags"]');
+  const chk = await R((r) => [...r.querySelectorAll(".tag-row .pill")].map((x) => x.textContent.trim()));
+  await click('[data-scene="niche_tags"]');
+  const nic = await R((r) => [...r.querySelectorAll(".tag-row b")].map((x) => x.textContent));
+  chk.join() === "1,9×,1,4×,unklar,unklar,0,6×" && nic.join() === "Beispielcore" ? ok("Track Radar: Tag-Check und Nischen") : fail(`Track Radar Szene: ${chk} | ${nic}`);
 }
 
 // System & Updates

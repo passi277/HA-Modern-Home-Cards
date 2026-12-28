@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.59.0 – Track Radar: Szene & Tags
+- Track Radar Card: neuer Bereich **Szene & Tags** – Tag-Empfehlungen je Track zum Kopieren, Tag-Check, Nischen und Hinweis auf falsch getrennte Tags (Integration ab 0.3.0, abschaltbar mit `show_scene: false`)
+
 ## 1.58.0 – Track Radar
 - Neue **Modern Track Radar Card** (`custom:ha-track-radar-card`) zur Integration Track Radar: Follower, Plays, bekannte Unterstützer und Superfans als Kacheln, Verlauf über 7/30/90 Tage, Track-Vergleich nach Like-Quote oder Plays, Unterstützerlisten mit Profil-Link und Kommentar-Hotspots mit Sprung zur Stelle – Sensoren werden automatisch gefunden
 

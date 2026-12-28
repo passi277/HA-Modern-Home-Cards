@@ -2159,7 +2159,31 @@
     "no_new": "Nobody new in the last 7 days.",
     "none": "Nobody above the limit yet.",
     "top_only": "First {n} of {total}",
-    "source": "Data: SoundCloud"
+    "source": "Data: SoundCloud",
+    "scene": "Scene & tags",
+    "tab_tag_suggestions": "Suggestions",
+    "tab_scene_tags": "Tag check",
+    "tab_niche_tags": "Niches",
+    "scanning": "Searching the scene …",
+    "no_tags": "Not enough data for this yet.",
+    "mistake": "{found} are two separate tags. You probably mean “{tag}”.",
+    "review": "Below average, better check:",
+    "few_tags": "More suggestions need more data.",
+    "advice_hint": "Green = new",
+    "copy": "Copy tags",
+    "copied": "Copied",
+    "check_hint": "Plays compared with similar tracks without the tag. 1.5× means 50 % more. A correlation, not proof.",
+    "niche_hint": "Above average and rarely used.",
+    "own": "{n}× yours",
+    "unclear": "unclear",
+    "scene_basis": "{n} tracks from the scene, as of {date}.",
+    "coverage": "{n} % of the period was read.",
+    "reason_joined": "Two separate tags joined",
+    "reason_keep": "You already use it",
+    "reason_keep_unproven": "You already use it, rare in the scene",
+    "reason_above": "Runs above average",
+    "reason_popular": "More common on good tracks",
+    "reason_fits": "Goes with your tags"
   },
   "track_radar_editor": {
     "title": "Title",
@@ -2170,6 +2194,7 @@
     "show_tracks": "Track comparison",
     "show_supporters": "Supporters",
     "show_hotspots": "Hotspots",
-    "hint": "The sensors of the Track Radar integration are found automatically."
+    "hint": "The sensors of the Track Radar integration are found automatically.",
+    "show_scene": "Scene & tags"
   }
 }

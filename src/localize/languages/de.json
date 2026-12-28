@@ -2204,7 +2204,31 @@
     "no_new": "In den letzten 7 Tagen kam niemand Neues dazu.",
     "none": "Noch niemand über der eingestellten Grenze.",
     "top_only": "Die ersten {n} von {total}",
-    "source": "Daten: SoundCloud"
+    "source": "Daten: SoundCloud",
+    "scene": "Szene & Tags",
+    "tab_tag_suggestions": "Empfehlungen",
+    "tab_scene_tags": "Tag-Check",
+    "tab_niche_tags": "Nischen",
+    "scanning": "Die Szene wird gerade durchsucht …",
+    "no_tags": "Dafür gibt es noch zu wenig Daten.",
+    "mistake": "{found} sind zwei einzelne Tags. Gemeint ist wohl „{tag}“.",
+    "review": "Läuft unter dem Schnitt, besser prüfen:",
+    "few_tags": "Für mehr Vorschläge fehlen noch Daten.",
+    "advice_hint": "Grün = neu",
+    "copy": "Tags kopieren",
+    "copied": "Kopiert",
+    "check_hint": "Plays im Vergleich zu ähnlichen Tracks ohne den Tag. 1,5× heißt: 50 % mehr. Ein Zusammenhang, kein Beweis.",
+    "niche_hint": "Laufen überdurchschnittlich und werden selten benutzt.",
+    "own": "{n}× bei dir",
+    "unclear": "unklar",
+    "scene_basis": "{n} Tracks aus der Szene, Stand {date}.",
+    "coverage": "{n} % des Zeitraums gelesen.",
+    "reason_joined": "Zwei einzelne Tags zusammengefasst",
+    "reason_keep": "Hast du schon",
+    "reason_keep_unproven": "Hast du schon, in der Szene kaum benutzt",
+    "reason_above": "Läuft über dem Schnitt",
+    "reason_popular": "Bei guten Tracks häufiger",
+    "reason_fits": "Passt zu deinen Tags"
   },
   "track_radar_editor": {
     "title": "Titel",
@@ -2215,6 +2239,7 @@
     "show_tracks": "Track-Vergleich",
     "show_supporters": "Unterstützer",
     "show_hotspots": "Hotspots",
-    "hint": "Die Sensoren der Integration Track Radar werden automatisch gefunden."
+    "hint": "Die Sensoren der Integration Track Radar werden automatisch gefunden.",
+    "show_scene": "Szene & Tags"
   }
 }

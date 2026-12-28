@@ -5,14 +5,14 @@ import { getLanguage, localize } from "./localize/localize";
 import { cardStyles } from "./styles";
 import { DOCS_URL } from "./shared";
 import { UNAVAILABLE } from "./utils";
-import { hotspotLink, radarEntities, safeLink, shortTitle, supportedTracks, type HotspotRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
+import { hotspotLink, isNewTag, radarEntities, safeLink, shortTitle, supportedTracks, tagText, type AdviceRow, type HotspotRow, type TagMistake, type TagRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
 import "./track-radar-editor";
 
 (window as any).customCards = (window as any).customCards || [];
 (window as any).customCards.push({
   type: "ha-track-radar-card",
   name: "Modern Track Radar Card",
-  description: "SoundCloud-Auswertung zur Integration Track Radar: Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Superfans und Kommentar-Hotspots – alles automatisch erkannt (HA Modern Home Cards).",
+  description: "SoundCloud-Auswertung zur Integration Track Radar: Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Superfans, Kommentar-Hotspots und Tag-Empfehlungen aus der Szene – alles automatisch erkannt (HA Modern Home Cards).",
   preview: true,
   documentationURL: DOCS_URL,
 });
@@ -21,6 +21,8 @@ const ACCENT = "#ff7043";
 const RANGES = [7, 30, 90] as const;
 const LISTS = ["known_supporters", "new_supporters", "superfans"] as const;
 type List = (typeof LISTS)[number];
+const SCENE = ["tag_suggestions", "scene_tags", "niche_tags"] as const;
+type Scene = (typeof SCENE)[number];
 type Metric = "followers" | "total_plays";
 type Point = { t: number; v: number };
 
@@ -41,6 +43,9 @@ export class HaTrackRadarCard extends LitElement {
   @state() private _days = 30;
   @state() private _list: List = "known_supporters";
   @state() private _sort: "like_rate" | "plays" = "like_rate";
+  @state() private _scene: Scene = "tag_suggestions";
+  @state() private _track?: string;
+  @state() private _copied = false;
   @state() private _open: Record<string, boolean> = {};
   private _interval?: number;
   private _loadedKey?: string;
@@ -274,6 +279,69 @@ export class HaTrackRadarCard extends LitElement {
     </section>`;
   }
 
+  private async _copy(text: string): Promise<void> {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      // Ohne https gibt es keine Zwischenablage-API
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.cssText = "position:fixed;opacity:0";
+      document.body.append(area);
+      area.select();
+      ok = document.execCommand("copy");
+      area.remove();
+    }
+    if (!ok) return;
+    this._copied = true;
+    window.setTimeout(() => { this._copied = false; }, 2000);
+  }
+
+  private _ratio(ratio: number | null): string {
+    return ratio == null ? "–" : `${this._fmt(ratio, 1)}×`;
+  }
+
+  private _advice(rows: AdviceRow[]) {
+    const row = rows.find((r) => r.track === this._track) ?? rows[0]!;
+    return html`<div class="chips">${rows.map((r) => html`<button class="chip ${r === row ? "on" : ""}" data-track aria-pressed=${r === row}
+        @click=${() => { this._track = r.track; this._copied = false; }}>${shortTitle(r.track)}</button>`)}</div>
+      <div class="tags">${row.tags.map((t) => html`<span class="tag ${isNewTag(t) ? "new" : ""}" title=${this._t(`reason_${t.reason}`)}>${isNewTag(t) ? html`<ha-icon icon="mdi:plus"></ha-icon>` : nothing}${t.tag}</span>`)}</div>
+      ${row.review.length ? html`<div class="note">${this._t("review")} ${row.review.map((t) => t.tag).join(", ")}</div>` : nothing}
+      ${row.enough ? nothing : html`<div class="note">${this._t("few_tags")}</div>`}
+      <div class="bar"><span class="note">${this._t("advice_hint")}</span>
+        <button class="chip" data-copy @click=${() => this._copy(tagText(row.tags))}><ha-icon .icon=${this._copied ? "mdi:check" : "mdi:content-copy"}></ha-icon>${this._t(this._copied ? "copied" : "copy")}</button></div>`;
+  }
+
+  private _tagRows(rows: TagRow[]) {
+    return html`<div class="note">${this._t(this._scene === "niche_tags" ? "niche_hint" : "check_hint")}</div>
+      ${this._cut("scene", rows).map((r) => html`<div class="tag-row">
+        <span class="who"><b>${r.tag}</b><small>${this._fmt(r.tracks)} Tracks${r.own_tracks ? ` · ${this._t("own", { n: r.own_tracks })}` : ""}</small></span>
+        ${r.status === "above" || r.status === "below" ? html`<span class="pill ${r.status}">${this._ratio(r.ratio)}</span>` : html`<span class="pill">${this._t("unclear")}</span>`}
+      </div>`)}
+      ${this._more("scene", rows.length)}`;
+  }
+
+  private _sceneBlock(e: RadarEntities) {
+    const p = e.profile;
+    if (!p.scene_tracks) return nothing;
+    const used = this._num(p.scene_tracks);
+    const a = this.hass!.states[p.scene_tracks]?.attributes ?? {};
+    const mistakes = this._rows<TagMistake & { track: string }>(p.tag_mistakes);
+    const rows = this._rows<any>(p[this._scene]);
+    const date = a.scanned_at ? new Date(a.scanned_at).toLocaleDateString(getLanguage(this.hass), { day: "numeric", month: "long" }) : "";
+    return html`<section class="block scene">
+      ${this._head("mdi:tag-multiple", this._t("scene"))}
+      ${mistakes.map((m) => html`<div class="mistake"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><b>${shortTitle(m.track)}</b><br>${this._t("mistake", { found: m.found.map((f) => `„${f}“`).join(" + "), tag: m.suggestion })}</span></div>`)}
+      ${used == null ? html`<div class="empty small">${this._t("scanning")}</div>` : html`
+        <div class="chips">${SCENE.filter((s) => p[s]).map((s) => html`<button class="chip ${s === this._scene ? "on" : ""}" data-scene=${s} aria-pressed=${s === this._scene}
+          @click=${() => { this._scene = s; }}>${this._t(`tab_${s}`)}</button>`)}</div>
+        ${!rows.length ? html`<div class="empty small">${this._t("no_tags")}</div>` : this._scene === "tag_suggestions" ? this._advice(rows as AdviceRow[]) : this._tagRows(rows as TagRow[])}
+        <div class="note">${this._t("scene_basis", { n: this._fmt(used), date })}${typeof a.coverage === "number" && a.coverage < 100 ? ` ${this._t("coverage", { n: a.coverage })}` : ""}</div>`}
+    </section>`;
+  }
+
   protected render() {
     if (!this._config || !this.hass) return nothing;
     const c = this._config;
@@ -291,6 +359,7 @@ export class HaTrackRadarCard extends LitElement {
       ${found ? html`${this._tiles(e)}
         ${c.show_chart === false ? nothing : this._chart(e)}
         ${c.show_tracks === false ? nothing : this._tracks(e)}
+        ${c.show_scene === false ? nothing : this._sceneBlock(e)}
         ${c.show_supporters === false ? nothing : this._supporters(e)}
         ${c.show_hotspots === false ? nothing : this._hotspots(e)}
         <div class="note source">${this._t("source")}</div>` : nothing}
@@ -353,6 +422,15 @@ export class HaTrackRadarCard extends LitElement {
     .pill.new { color: #1b1b1b; background: #66bb6a; }
     .spot { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
     .spot .tr-name { flex: 1 1 140px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { display: inline-flex; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 8px; font-size: 12.5px; background: rgba(127,127,127,0.13); }
+    .tag.new { font-weight: 600; background: color-mix(in srgb, #66bb6a 26%, transparent); }
+    .tag ha-icon { --mdc-icon-size: 14px; }
+    .tag-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+    .pill.above { color: #1b1b1b; background: #66bb6a; }
+    .pill.below { color: #fff; background: #c62828; }
+    .mistake { display: flex; gap: 8px; padding: 9px 11px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; background: color-mix(in srgb, #ffb300 18%, transparent); }
+    .mistake ha-icon { flex: none; --mdc-icon-size: 19px; color: #ffb300; }
     .more { align-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 12px; border: none; background: none; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }
     .more ha-icon { --mdc-icon-size: 18px; }
     .note { font-size: 11.5px; color: var(--secondary-text-color); }

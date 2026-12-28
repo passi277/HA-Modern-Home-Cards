@@ -1494,5 +1494,7 @@ export interface TrackRadarCardConfig {
   show_tracks?: boolean;
   show_supporters?: boolean;
   show_hotspots?: boolean;
+  /** Tag-Empfehlungen, Tag-Check und Nischen (Integration ab 0.3.0) */
+  show_scene?: boolean;
   animations?: "full" | "reduced" | "off";
 }
