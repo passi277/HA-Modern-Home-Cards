@@ -5,7 +5,7 @@ import { getLanguage, localize } from "./localize/localize";
 import { cardStyles } from "./styles";
 import { DOCS_URL } from "./shared";
 import { UNAVAILABLE } from "./utils";
-import { hotspotLink, isNewTag, radarEntities, safeLink, shortTitle, supportedTracks, tagText, type AdviceRow, type HotspotRow, type TagMistake, type TagRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
+import { hotspotLink, isNewTag, radarEntities, safeLink, shortTitle, supportedTracks, supporterActions, tagText, type AdviceRow, type HotspotRow, type TagMistake, type TagRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
 import "./track-radar-editor";
 
 (window as any).customCards = (window as any).customCards || [];
@@ -243,17 +243,26 @@ export class HaTrackRadarCard extends LitElement {
     const id = e.profile[this._list];
     const rows = this._rows<SupporterRow>(id);
     const total = this._num(id);
+    // Track-Adressen stehen in den Tag-Empfehlungen
+    const urls = new Map(this._rows<AdviceRow>(e.profile.tag_suggestions).map((r) => [r.track, safeLink(r.url)]));
     return html`<section class="block supporters">
       ${this._head("mdi:account-heart", this._t("supporters"))}
       <div class="chips">${LISTS.filter((l) => e.profile[l]).map((l) => html`<button class="chip ${l === this._list ? "on" : ""}" data-list=${l} aria-pressed=${l === this._list}
         @click=${() => { this._list = l; }}>${this._t(`tab_${l}`)}<em>${this._fmt(this._num(e.profile[l]))}</em></button>`)}</div>
       ${rows.length ? this._cut("supporters", rows).map((r) => {
-        const link = safeLink(r.url);
-        const inner = html`<span class="avatar">${[...(r.name ?? "?")][0]?.toUpperCase()}</span>
+        const key = `p:${r.url ?? r.name}`, open = !!this._open[key], link = safeLink(r.url);
+        return html`<div class="supporter"><button class="person" aria-expanded=${open} @click=${() => { this._open = { ...this._open, [key]: !open }; }}>
+          <span class="avatar">${[...(r.name ?? "?")][0]?.toUpperCase()}</span>
           <span class="who"><b>${r.name}</b><small>${r.followers == null ? this._t("followers_unknown") : `${this._fmt(r.followers)} ${this._t("followers")}`}</small></span>
           ${r.new_since ? html`<span class="pill new">${this._t("new")}</span>` : nothing}
-          <span class="pill" title=${[...new Set([...(r.liked ?? []), ...(r.reposted ?? [])])].join(", ")}>${r.reposted?.length ? html`<ha-icon icon="mdi:repeat"></ha-icon>` : nothing}${supportedTracks(r) === 1 ? this._t("one_track") : this._t("n_tracks", { n: supportedTracks(r) })}</span>`;
-        return link ? html`<a class="person" href=${link} target="_blank" rel="noopener noreferrer">${inner}</a>` : html`<div class="person">${inner}</div>`;
+          <span class="pill">${r.reposted?.length ? html`<ha-icon icon="mdi:repeat"></ha-icon>` : nothing}${supportedTracks(r) === 1 ? this._t("one_track") : this._t("n_tracks", { n: supportedTracks(r) })}</span>
+          <ha-icon class="chev" .icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon></button>
+          ${open ? html`<div class="actions">${supporterActions(r).map((x) => {
+            const url = urls.get(x.track);
+            return html`<div class="action">${url ? html`<a class="tr-name" href=${url} target="_blank" rel="noopener noreferrer">${shortTitle(x.track)}</a>` : html`<span class="tr-name">${shortTitle(x.track)}</span>`}
+              <span class="chips">${x.reposted ? html`<span class="pill did"><ha-icon icon="mdi:repeat"></ha-icon>${this._t("reposted")}</span>` : nothing}${x.liked ? html`<span class="pill did"><ha-icon icon="mdi:heart"></ha-icon>${this._t("liked")}</span>` : nothing}</span></div>`;
+          })}
+            ${link ? html`<a class="profile" href=${link} target="_blank" rel="noopener noreferrer"><ha-icon icon="mdi:open-in-new"></ha-icon>${this._t("open_profile")}</a>` : nothing}</div>` : nothing}</div>`;
       }) : html`<div class="empty small">${this._t(total == null ? "waiting" : this._list === "new_supporters" ? "no_new" : "none")}</div>`}
       ${this._more("supporters", rows.length)}
       ${this._open.supporters && total != null && total > rows.length ? html`<div class="note">${this._t("top_only", { n: rows.length, total: this._fmt(total) })}</div>` : nothing}
@@ -412,7 +421,14 @@ export class HaTrackRadarCard extends LitElement {
     .tr-sub { font-size: 11.5px; color: var(--secondary-text-color); }
     .meter { height: 6px; border-radius: 3px; background: rgba(127,127,127,0.18); overflow: hidden; }
     .meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.6s var(--ease-out); }
-    .person { display: flex; align-items: center; gap: 10px; min-height: 44px; min-width: 0; color: var(--primary-text-color); text-decoration: none; }
+    .person { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; min-width: 0; padding: 0; border: none; background: none; cursor: pointer; font: inherit; text-align: left; color: var(--primary-text-color); }
+    .chev { flex: none; --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+    .actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px 44px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+    .action { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+    .action .tr-name { max-width: 100%; white-space: normal; color: var(--primary-text-color); text-decoration: none; }
+    .pill.did ha-icon { color: var(--accent); }
+    .profile { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; }
+    .profile ha-icon { --mdc-icon-size: 16px; }
     .avatar { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
     .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .who b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

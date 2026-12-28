@@ -672,7 +672,7 @@ type: custom:ha-system-card
 
 Zur Integration **Track Radar** (`track_radar`): **Follower, Plays, bekannte Unterstützer und Superfans** als Kacheln, **Verlauf**
 über 7, 30 oder 90 Tage aus der Langzeitstatistik, **Track-Vergleich** nach Like-Quote oder Plays, Listen **Bekannt / Neu / Superfans**
-mit Link zum Profil und **Kommentar-Hotspots**, die direkt zur Stelle im Track springen. Ab Integration 0.3.0 kommen **Tag-Empfehlungen je Track**
+zum Aufklappen (welcher Track, gelikt oder repostet, Link zum Profil) und **Kommentar-Hotspots**, die direkt zur Stelle im Track springen. Ab Integration 0.3.0 kommen **Tag-Empfehlungen je Track**
 (zum Kopieren), **Tag-Check**, **Nischen** und Hinweise auf falsch getrennte Tags dazu. Alle Sensoren werden automatisch gefunden.
 
 ```yaml

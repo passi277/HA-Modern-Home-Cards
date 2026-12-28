@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.60.0 – Track Radar: Unterstützer aufklappen
+- Track Radar Card: Unterstützer antippen zeigt, **welche Tracks** die Person gelikt oder repostet hat, mit Link zum Track und zum Profil
+
 ## 1.59.0 – Track Radar: Szene & Tags
 - Track Radar Card: neuer Bereich **Szene & Tags** – Tag-Empfehlungen je Track zum Kopieren, Tag-Check, Nischen und Hinweis auf falsch getrennte Tags (Integration ab 0.3.0, abschaltbar mit `show_scene: false`)
 

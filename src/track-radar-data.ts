@@ -67,6 +67,12 @@ export const hotspotLink = (row: HotspotRow): string | undefined => {
 /** Anzahl verschiedener Tracks, die ein Account unterstützt */
 export const supportedTracks = (r: SupporterRow): number => new Set([...(r.liked ?? []), ...(r.reposted ?? [])]).size;
 
+/** Was ein Account je Track gemacht hat, Reposts zuerst */
+export const supporterActions = (r: SupporterRow): { track: string; liked: boolean; reposted: boolean }[] => {
+  const liked = new Set(r.liked ?? []), reposted = new Set(r.reposted ?? []);
+  return [...new Set([...reposted, ...liked])].map((track) => ({ track, liked: liked.has(track), reposted: reposted.has(track) }));
+};
+
 /** „[FREE DL]“ & Co. kosten in Listen nur Platz */
 export const shortTitle = (title: string): string =>
   title.replace(/\s*[[(]\s*free\s*(dl|download)\s*[\])]\s*/gi, " ").replace(/\s{2,}/g, " ").trim() || title;

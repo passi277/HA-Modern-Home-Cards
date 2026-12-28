@@ -2183,7 +2183,10 @@
     "reason_keep_unproven": "You already use it, rare in the scene",
     "reason_above": "Runs above average",
     "reason_popular": "More common on good tracks",
-    "reason_fits": "Goes with your tags"
+    "reason_fits": "Goes with your tags",
+    "liked": "Liked",
+    "reposted": "Reposted",
+    "open_profile": "Open profile"
   },
   "track_radar_editor": {
     "title": "Title",

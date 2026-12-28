@@ -2228,7 +2228,10 @@
     "reason_keep_unproven": "Hast du schon, in der Szene kaum benutzt",
     "reason_above": "Läuft über dem Schnitt",
     "reason_popular": "Bei guten Tracks häufiger",
-    "reason_fits": "Passt zu deinen Tags"
+    "reason_fits": "Passt zu deinen Tags",
+    "liked": "Gelikt",
+    "reposted": "Repostet",
+    "open_profile": "Profil öffnen"
   },
   "track_radar_editor": {
     "title": "Titel",

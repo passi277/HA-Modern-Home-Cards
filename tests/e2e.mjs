@@ -1539,6 +1539,13 @@ colorFails.length ? fail(`Farbe folgt nicht dem Modus: ${colorFails.join(", ")}`
   await click('[data-list="new_supporters"]');
   const fresh = await R((r) => [...r.querySelectorAll(".person .who b")].map((b) => b.textContent));
   all === 8 && fresh.join() === "DJ Beispiel" ? ok("Track Radar: alle anzeigen, Liste „Neu“") : fail(`Track Radar Listen: ${all} ${fresh}`);
+  await click('[data-list="known_supporters"]');
+  await click(".person");
+  const act = await R((r) => ({ rows: [...r.querySelectorAll(".action")].map((a) => a.textContent.replace(/\s+/g, " ").trim()), track: r.querySelector(".action a")?.href, profile: r.querySelector(".profile")?.href, open: r.querySelectorAll(".actions").length }));
+  await click(".person");
+  const shut = await R((r) => !r.querySelector(".actions"));
+  act.open === 1 && act.rows[0] === "Betonherz RepostetGelikt" && act.track === "https://soundcloud.com/demo/betonherz" && act.profile === "https://soundcloud.com/demo-0" && shut
+    ? ok("Track Radar: Unterstützer aufklappen") : fail(`Track Radar Aufklappen: ${JSON.stringify(act)} ${shut}`);
   await click('[data-days="7"]');
   (await R((r) => !!r.querySelector(".plot .line"))) ? ok("Track Radar: 7-Tage-Verlauf") : fail("Track Radar: 7-Tage-Verlauf");
   const adv = await R((r) => ({ tags: [...r.querySelectorAll(".tag")].map((t) => t.textContent.trim()), fresh: r.querySelectorAll(".tag.new").length, warn: r.querySelector(".mistake")?.textContent ?? "" }));
