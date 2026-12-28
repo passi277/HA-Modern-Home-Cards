@@ -1480,3 +1480,19 @@ export interface PoolCareCardConfig {
   animations?: "full" | "reduced" | "off";
   [key: string]: unknown;
 }
+
+export interface TrackRadarCardConfig {
+  type: string;
+  title?: string;
+  /** Beliebiger Sensor des Profils – nur nötig bei mehreren Profilen */
+  entity?: string;
+  /** Zeitraum beim Öffnen: 7, 30 oder 90 Tage (Standard 30) */
+  days?: number;
+  /** Zeilen je Liste, Rest über „Alle anzeigen“ (Standard 5) */
+  max_rows?: number;
+  show_chart?: boolean;
+  show_tracks?: boolean;
+  show_supporters?: boolean;
+  show_hotspots?: boolean;
+  animations?: "full" | "reduced" | "off";
+}

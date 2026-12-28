@@ -1523,6 +1523,26 @@ colorFails.length ? fail(`Farbe folgt nicht dem Modus: ${colorFails.join(", ")}`
   call?.data.entity_id === "button.solarbank_3_e2700_pro_details_aktualisieren" ? ok("Hausakku: Aktualisieren drückt den Button") : fail(`Hausakku Aktualisieren: ${JSON.stringify(call)}`);
 }
 
+// Track Radar
+{
+  const R = (f, ...a) => p.evaluate(`(${f})(document.querySelector("ha-track-radar-card").shadowRoot, ...${JSON.stringify(a)})`);
+  const click = async (sel) => { await R((r, x) => r.querySelector(x).click(), sel); await p.waitForTimeout(250); };
+  const info = await R((r) => ({ sub: r.querySelector(".h-sub").textContent.trim(), tiles: r.querySelectorAll(".tile").length, first: r.querySelector(".track .tr-name").textContent,
+    people: r.querySelectorAll(".person").length, line: !!r.querySelector(".plot .line"), diff: r.querySelector(".diff b")?.textContent, spots: [...r.querySelectorAll(".spot a")].map((a) => a.href) }));
+  info.tiles === 4 && info.people === 5 && info.line && /^\+/.test(info.diff) && info.first === "Stahlregen" && info.sub === "1 neuer Unterstützer diese Woche"
+    ? ok(`Track Radar: ${info.sub}, 4 Kacheln, Verlauf ${info.diff}`) : fail(`Track Radar: ${JSON.stringify(info)}`);
+  info.spots[0] === "https://soundcloud.com/demo/betonherz#t=1:15" ? ok("Track Radar: Hotspot springt zur Stelle") : fail(`Track Radar Hotspot: ${info.spots}`);
+  await click('[data-sort="plays"]');
+  (await R((r) => r.querySelector(".track .tr-name").textContent)) === "Funkenflug (Demo Edit)" ? ok("Track Radar: nach Plays sortiert") : fail("Track Radar: Sortierung");
+  await click('[data-more="supporters"]');
+  const all = await R((r) => r.querySelectorAll(".person").length);
+  await click('[data-list="new_supporters"]');
+  const fresh = await R((r) => [...r.querySelectorAll(".person .who b")].map((b) => b.textContent));
+  all === 8 && fresh.join() === "DJ Beispiel" ? ok("Track Radar: alle anzeigen, Liste „Neu“") : fail(`Track Radar Listen: ${all} ${fresh}`);
+  await click('[data-days="7"]');
+  (await R((r) => !!r.querySelector(".plot .line"))) ? ok("Track Radar: 7-Tage-Verlauf") : fail("Track Radar: 7-Tage-Verlauf");
+}
+
 // System & Updates
 {
   const info = await p.evaluate(() => { const r = document.querySelector("ha-system-card").shadowRoot;

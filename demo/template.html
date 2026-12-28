@@ -1026,6 +1026,33 @@
       { mealplan_id: "m2", mealplan_date: ymd(1), entry_type: "lunch", title: "", recipe: RECIPES[3] },
       { mealplan_id: "m3", mealplan_date: ymd(2), entry_type: "dinner", title: "", recipe: RECIPES[0] },
     ];
+    // Track Radar: ausschließlich erfundene Namen und Zahlen
+    {
+      const P = "sensor.demo_artist_", url = (x) => `https://soundcloud.com/${x}`;
+      const add = (id, key, dev, state, attributes = {}) => {
+        states[id] = { entity_id: id, state: String(state), attributes, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() };
+        entities[id] = { entity_id: id, platform: "track_radar", translation_key: key, device_id: dev };
+      };
+      devices.radar_profile = { id: "radar_profile", name: "Demo Artist" };
+      const names = ["Nordlicht Audio", "Kellerkind", "DJ Beispiel", "Phantom Muster", "Studio Quarz", "Lina Test", "Betonwerk 9", "Echo Attrappe"];
+      const titles = ["Betonherz [FREE DL]", "Nachtschicht", "Funkenflug (Demo Edit)", "Stahlregen [FREE DL]", "Ein ziemlich langer erfundener Titel zum Testen (Schranz Edit)", "Leerlauf"];
+      const row = (n, i, tracks, isNew) => ({ name: n, url: url(`demo-${i}`), followers: 48200 - i * 5900, liked: titles.slice(0, tracks), reposted: i % 3 ? [] : [titles[0]], new_since: isNew ? "2026-01-01" : null });
+      const known = names.map((n, i) => row(n, i, 1 + (i % 4), i === 2));
+      add(P + "follower", "followers", "radar_profile", 1284);
+      add(P + "tracks", "tracks", "radar_profile", titles.length);
+      add(P + "plays_gesamt", "total_plays", "radar_profile", 53871);
+      add(P + "unterstutzer", "known_supporters", "radar_profile", known.length, { rows: known });
+      add(P + "neu", "new_supporters", "radar_profile", 1, { rows: [known[2]] });
+      add(P + "superfans", "superfans", "radar_profile", 31, { rows: known.filter((r) => r.liked.length > 1) });
+      add(P + "hotspots", "comment_hotspots", "radar_profile", 4, { rows: [
+        { track: titles[0], url: url("demo/betonherz"), start: "1:15", end: "1:27", people: 9 }, { track: titles[0], url: url("demo/betonherz"), start: "3:02", end: "3:10", people: 5 },
+        { track: titles[4], url: url("demo/lang"), start: "0:58", end: "1:09", people: 4 }, { track: titles[1], url: url("demo/nachtschicht"), start: "2:31", end: "2:40", people: 3 }] });
+      [[14210, 6.4], [9120, 4.1], [17030, 3.2], [5230, 7.8], [6011, 5.5], [2270, 2.4]].forEach(([plays, rate], i) => {
+        devices[`radar_t${i}`] = { id: `radar_t${i}`, name: titles[i], via_device_id: "radar_profile" };
+        add(`sensor.demo_track_${i}_plays`, "plays", `radar_t${i}`, plays);
+        add(`sensor.demo_track_${i}_like_quote`, "like_rate", `radar_t${i}`, rate);
+      });
+    }
     const makeHass = () => ({
       async callApi(method, path) {
         if (path.startsWith("calendars/calendar.familie")) {
@@ -1349,6 +1376,14 @@
         if (msg.type === "energy/get_prefs") return { energy_sources: [], device_consumption: [{ stat_consumption: "sensor.monitor_1_energy" }, { stat_consumption: "sensor.monitor_2_energy" }, { stat_consumption: "sensor.whirlpool_energy", name: "Whirlpool" }] };
         // Wochenrückblick: Tagesverbrauch (change) je Zähler, vorhersagbar je Tag
         // Starlink-Azimut: Stundenmittel um 95,5° mit leichter Schwankung, ein Neustart (0°)
+        if (msg.type === "recorder/statistics_during_period" && msg.statistic_ids?.includes("sensor.demo_artist_follower")) {
+          const start = new Date(msg.start_time).getTime(), step = msg.period === "hour" ? 3600000 : 86400000, n = Math.floor((Date.now() - start) / step);
+          for (const id of msg.statistic_ids) {
+            const last = Number(states[id].state);
+            out[id] = Array.from({ length: n }, (_, k) => ({ start: start + k * step, state: Math.round(last * (1 - 0.0021 * (n - k) * step / 86400000 + Math.sin(k / 3) * 0.002)) }));
+          }
+          return out;
+        }
         if (msg.type === "recorder/statistics_during_period" && msg.statistic_ids?.length === 1 && /starlink.*azimut/.test(msg.statistic_ids[0])) {
           const now = Date.now();
           return { [msg.statistic_ids[0]]: Array.from({ length: 168 }, (_, i) => ({ start: now - (168 - i) * 3600_000, mean: i === 100 ? 0 : 95.5 + 1.6 * Math.sin(i / 5) + (i % 11 === 0 ? 1.2 : 0) })) };
@@ -1634,6 +1669,7 @@
       ["Termine & Abfall – nächste Abholung je Tonne, Erinnerung am Vorabend, Termine aus mehreren Kalendern", { _agenda: true, waste: "calendar.abfall", calendars: ["calendar.familie", { entity: "calendar.arbeit", color: "#ab47bc" }] }],
       ["Gerätestatus – nicht erreichbare Geräte nach Integration, „seit …“, Entitäten, Neu laden", { _devstatus: true }],
       ["System & Updates – CPU/RAM/Speicher, Dienste, Updates mit Installieren, Backup, Neustart", { _system: true, services: ["binary_sensor.zigbee2mqtt_bridge_connection_state", { entity: "binary_sensor.mosquitto_broker_running", name: "MQTT" }] }],
+      ["Track Radar – Follower, Plays, Verlauf, Track-Vergleich, Unterstützer und Kommentar-Hotspots", { _radar: true }],
       ["Wetter – animierter Himmel, Hinweis „Regen ab …“, Stundenkurve, 7 Tage", { _weather: true, entity: "weather.forecast_home" }],
       ["Hausakku – Anker Solarbank entlädt (Ring, Restzeit, Fluss Solar → Akku → Haus, PV-Module, Ersparnis, Verlauf)", { _hbat: true, entity: "sensor.solarbank_3_e2700_pro_ladestand" }],
       ["Solarprognose – Solcast: Ist gegen Prognose, Tageskurve mit Spanne und Ist-Leistung, 5 Tage, Trefferquote gestern", { _solar: true, entity: "sensor.solcast_pv_forecast_prognose_heute", solar: "sensor.solarbank_sonne_solarleistung", solar_today: "sensor.system_sonne_solarerzeugung_tag" }],
@@ -1685,9 +1721,9 @@
         grid.appendChild(wrap);
         return;
       }
-      const { _overview, _light, _group, _cover, _coverGroup, _switchTime, _media, _room, _status, _vacuum, _presence, _alert, _energy, _irrigation, _pool, _camera, _cameraGroup, _select, _mower, _starlink, _llm, _hbat, _system, _weather, _agenda, _devstatus, _recipe, _scene, _sleep, _crooms, _eweek, _parcel, _router, _lock, _temp, _net, _plug, _grill, _gasGrill, _poolCare, _solar, _mowsum, _soil, _align, ...rest } = cfg;
+      const { _overview, _light, _group, _cover, _coverGroup, _switchTime, _media, _room, _status, _vacuum, _presence, _alert, _energy, _irrigation, _pool, _camera, _cameraGroup, _select, _mower, _starlink, _llm, _hbat, _system, _weather, _agenda, _devstatus, _recipe, _scene, _sleep, _crooms, _eweek, _parcel, _router, _lock, _temp, _net, _plug, _grill, _gasGrill, _poolCare, _solar, _mowsum, _soil, _align, _radar, ...rest } = cfg;
       const tag = _overview ? "ha-climate-overview-card" : _group ? "ha-light-group-card" : _light ? "ha-light-card"
-        : _cover ? "ha-cover-card" : _coverGroup ? "ha-cover-group-card" : _switchTime ? "ha-switch-time-card" : _media ? "ha-media-card" : _room ? "ha-room-card" : _status ? "ha-status-card" : _vacuum ? "ha-vacuum-card" : _presence ? "ha-presence-card" : _alert ? "ha-alert-card" : _energy ? "ha-energy-card" : _irrigation ? "ha-irrigation-card" : _pool ? "ha-pool-card" : _camera ? "ha-camera-card" : _cameraGroup ? "ha-camera-group-card" : _select ? "ha-select-card" : _mower ? "ha-mower-card" : _starlink ? "ha-starlink-card" : _llm ? "ha-llm-timeline-card" : _hbat ? "ha-home-battery-card" : _system ? "ha-system-card" : _weather ? "ha-weather-card" : _agenda ? "ha-agenda-card" : _devstatus ? "ha-device-status-card" : _recipe ? "ha-recipe-card" : _scene ? "ha-scene-card" : _sleep ? "ha-sleep-card" : _crooms ? "ha-climate-rooms-card" : _eweek ? "ha-energy-week-card" : _parcel ? "ha-parcel-card" : _router ? "ha-router-card" : _lock ? "ha-lock-card" : _temp ? "ha-temperature-card" : _net ? "ha-network-card" : _plug ? "ha-plug-card" : _grill ? "ha-grill-card" : _gasGrill ? "ha-gas-grill-card" : _mowsum ? "ha-mower-summary-card" : _soil ? "ha-soil-rain-card" : _align ? "ha-starlink-alignment-card" : _poolCare ? "ha-pool-care-card" : _solar ? "ha-solar-forecast-card" : "ha-climate-card";
+        : _cover ? "ha-cover-card" : _coverGroup ? "ha-cover-group-card" : _switchTime ? "ha-switch-time-card" : _media ? "ha-media-card" : _room ? "ha-room-card" : _status ? "ha-status-card" : _vacuum ? "ha-vacuum-card" : _presence ? "ha-presence-card" : _alert ? "ha-alert-card" : _energy ? "ha-energy-card" : _irrigation ? "ha-irrigation-card" : _pool ? "ha-pool-card" : _camera ? "ha-camera-card" : _cameraGroup ? "ha-camera-group-card" : _select ? "ha-select-card" : _mower ? "ha-mower-card" : _starlink ? "ha-starlink-card" : _llm ? "ha-llm-timeline-card" : _hbat ? "ha-home-battery-card" : _system ? "ha-system-card" : _weather ? "ha-weather-card" : _agenda ? "ha-agenda-card" : _devstatus ? "ha-device-status-card" : _recipe ? "ha-recipe-card" : _scene ? "ha-scene-card" : _sleep ? "ha-sleep-card" : _crooms ? "ha-climate-rooms-card" : _eweek ? "ha-energy-week-card" : _parcel ? "ha-parcel-card" : _router ? "ha-router-card" : _lock ? "ha-lock-card" : _temp ? "ha-temperature-card" : _net ? "ha-network-card" : _plug ? "ha-plug-card" : _grill ? "ha-grill-card" : _gasGrill ? "ha-gas-grill-card" : _mowsum ? "ha-mower-summary-card" : _soil ? "ha-soil-rain-card" : _align ? "ha-starlink-alignment-card" : _poolCare ? "ha-pool-care-card" : _solar ? "ha-solar-forecast-card" : _radar ? "ha-track-radar-card" : "ha-climate-card";
       const card = document.createElement(tag);
       card.id = "card" + i;
       card.setConfig({ type: `custom:${tag}`, ...rest });

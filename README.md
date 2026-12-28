@@ -41,6 +41,7 @@ weiche Farbübergänge und Animationen. Ein HACS-Download, mehrere Karten:
 | **Modern Pool Care Card** | `custom:ha-pool-care-card` | Pool-Pflege zur Smart-Pool-Integration: Chemie-Tagebuch, Vorräte, Metall-Ex, Wartung & Aufgaben, Statistik |
 | **Modern Network Card** | `custom:ha-network-card` | Funknetz (Zigbee2MQTT, ZHA, Shelly): Signal, Akku, zuletzt gesehen, Warnungen, Updates, Neustart |
 | **Modern Energy Week Card** | `custom:ha-energy-week-card` | Wochenrückblick Energie: diese gegen letzte Woche, Kosten, Verbraucher |
+| **Modern Track Radar Card** | `custom:ha-track-radar-card` | SoundCloud-Auswertung (Integration Track Radar): Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Hotspots |
 | **Climate Overview** | `custom:ha-climate-overview-card` | alle Klimageräte auf einen Blick |
 
 *Modern Lovelace cards for Home Assistant in one shared design – English summary below.*
@@ -665,6 +666,21 @@ type: custom:ha-system-card
 # backup_max_age: 3      # Tage
 # show_restart: false
 # show_actions: false   # YAML prüfen & Schnell neu laden ausblenden
+```
+
+## Modern Track Radar Card (SoundCloud-Auswertung)
+
+Zur Integration **Track Radar** (`track_radar`): **Follower, Plays, bekannte Unterstützer und Superfans** als Kacheln, **Verlauf**
+über 7, 30 oder 90 Tage aus der Langzeitstatistik, **Track-Vergleich** nach Like-Quote oder Plays, Listen **Bekannt / Neu / Superfans**
+mit Link zum Profil und **Kommentar-Hotspots**, die direkt zur Stelle im Track springen. Alle Sensoren werden automatisch gefunden.
+
+```yaml
+type: custom:ha-track-radar-card
+# title: Track Radar
+# entity: sensor.mein_profil_follower   # nur bei mehreren Profilen
+# days: 30               # 7, 30 oder 90
+# max_rows: 5            # Zeilen je Liste, Rest über „Alle anzeigen“
+# show_chart: false      # ebenso show_tracks, show_supporters, show_hotspots
 ```
 
 ## Modern Weather Card (Wetter)
@@ -1389,6 +1405,7 @@ glow, smooth color transitions, animations), shipped as a single HACS download:
 - `custom:ha-home-battery-card` – home battery / solar storage (e.g. Anker Solarbank): charge ring with time left, animated solar → battery → home flow, PV strings, savings, history
 - `custom:ha-solar-forecast-card` – Solcast solar forecast: actual vs. forecast ring, day strip, daily curve with P10/P90 band and actual power, yesterday’s accuracy, API usage
 - `custom:ha-system-card` – system & updates: CPU/RAM/disk rings, services, all pending updates with install and progress, backups, restart
+- `custom:ha-track-radar-card` – SoundCloud statistics for the Track Radar integration: followers, plays, history, track comparison, supporters, superfans and comment hotspots
 - `custom:ha-weather-card` – weather with animated sky, rain/frost hint, hourly curve and 7-day forecast
 - `custom:ha-agenda-card` – waste pickups per bin with reminder the evening before, plus a day-grouped agenda from several calendars
 - `custom:ha-device-status-card` – all unreachable devices grouped by device/integration with "since", entities and reload

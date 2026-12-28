@@ -1,0 +1,367 @@
+import { LitElement, css, html, nothing, svg, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import type { HomeAssistant, TrackRadarCardConfig } from "./types";
+import { getLanguage, localize } from "./localize/localize";
+import { cardStyles } from "./styles";
+import { DOCS_URL } from "./shared";
+import { UNAVAILABLE } from "./utils";
+import { hotspotLink, radarEntities, safeLink, shortTitle, supportedTracks, type HotspotRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
+import "./track-radar-editor";
+
+(window as any).customCards = (window as any).customCards || [];
+(window as any).customCards.push({
+  type: "ha-track-radar-card",
+  name: "Modern Track Radar Card",
+  description: "SoundCloud-Auswertung zur Integration Track Radar: Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Superfans und Kommentar-Hotspots – alles automatisch erkannt (HA Modern Home Cards).",
+  preview: true,
+  documentationURL: DOCS_URL,
+});
+
+const ACCENT = "#ff7043";
+const RANGES = [7, 30, 90] as const;
+const LISTS = ["known_supporters", "new_supporters", "superfans"] as const;
+type List = (typeof LISTS)[number];
+type Metric = "followers" | "total_plays";
+type Point = { t: number; v: number };
+
+const TILES: { key: ProfileKey; icon: string; color: string }[] = [
+  { key: "followers", icon: "mdi:account-group", color: "#ff7043" },
+  { key: "total_plays", icon: "mdi:play-circle", color: "#29b6f6" },
+  { key: "known_supporters", icon: "mdi:account-star", color: "#ffb300" },
+  { key: "superfans", icon: "mdi:account-heart", color: "#ec407a" },
+];
+
+@customElement("ha-track-radar-card")
+export class HaTrackRadarCard extends LitElement {
+  @property({ attribute: false }) hass?: HomeAssistant;
+  @state() private _config?: TrackRadarCardConfig;
+  @state() private _hist: Partial<Record<Metric, Point[]>> = {};
+  @state() private _loaded = false;
+  @state() private _metric: Metric = "followers";
+  @state() private _days = 30;
+  @state() private _list: List = "known_supporters";
+  @state() private _sort: "like_rate" | "plays" = "like_rate";
+  @state() private _open: Record<string, boolean> = {};
+  private _interval?: number;
+  private _loadedKey?: string;
+
+  public static getConfigElement(): HTMLElement {
+    return document.createElement("ha-track-radar-card-editor");
+  }
+
+  public static getStubConfig(): Partial<TrackRadarCardConfig> {
+    return {};
+  }
+
+  public setConfig(config: TrackRadarCardConfig): void {
+    if (!config) throw new Error("ha-track-radar-card: Konfiguration fehlt");
+    this._config = { ...config };
+    this._days = RANGES.find((d) => d === Number(config.days)) ?? 30;
+    this._loadedKey = undefined;
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this._interval = window.setInterval(() => this._load(), 30 * 60_000);
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.clearInterval(this._interval);
+  }
+
+  public getCardSize(): number {
+    return 16;
+  }
+
+  public getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  private _t(key: string, vars: Record<string, string | number> = {}): string {
+    return Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), localize(this.hass, `track_radar.${key}`));
+  }
+
+  private _entities(): RadarEntities {
+    return radarEntities(this.hass!, this._config?.entity);
+  }
+
+  protected shouldUpdate(changed: PropertyValues): boolean {
+    if (!changed.has("hass") || changed.size > 1) return true;
+    const old = changed.get("hass") as HomeAssistant | undefined;
+    if (!old || old.locale !== this.hass!.locale || old.entities !== this.hass!.entities || old.devices !== this.hass!.devices) return true;
+    const e = this._entities();
+    const ids = [...Object.values(e.profile), ...e.tracks.flatMap((t) => [t.plays, t.like_rate])];
+    return ids.some((id) => id && old.states[id] !== this.hass!.states[id]);
+  }
+
+  protected updated(): void {
+    if (!this.hass || !this._config) return;
+    const { followers, total_plays } = this._entities().profile;
+    const key = [followers, total_plays, this._days].join("|");
+    if (this._loadedKey !== key) {
+      this._loadedKey = key;
+      this._load();
+    }
+  }
+
+  private async _load(): Promise<void> {
+    if (!this.hass?.callWS || !this._config || this._config.show_chart === false) return;
+    const { followers, total_plays } = this._entities().profile;
+    const ids = [followers, total_plays].filter((x): x is string => !!x);
+    if (!ids.length) return;
+    const days = this._days;
+    try {
+      const res = await this.hass.callWS<Record<string, { start: number | string; state?: number | null }[]>>({
+        type: "recorder/statistics_during_period", start_time: new Date(Date.now() - days * 86_400_000).toISOString(),
+        statistic_ids: ids, period: days <= 7 ? "hour" : "day", types: ["state"],
+      });
+      if (days !== this._days) return;
+      const parse = (id?: string): Point[] => ((id && res?.[id]) || [])
+        .filter((r) => typeof r.state === "number")
+        .map((r) => ({ t: new Date(r.start).getTime(), v: r.state as number }));
+      this._hist = { followers: parse(followers), total_plays: parse(total_plays) };
+    } catch {
+      this._hist = {};
+    }
+    this._loaded = true;
+  }
+
+  private _num(id?: string): number | undefined {
+    const st = id ? this.hass!.states[id] : undefined;
+    if (!st || UNAVAILABLE.includes(st.state)) return undefined;
+    const n = Number(st.state);
+    return Number.isFinite(n) ? n : undefined;
+  }
+
+  private _rows<T>(id?: string): T[] {
+    const rows = id ? this.hass!.states[id]?.attributes.rows : undefined;
+    return Array.isArray(rows) ? (rows as T[]) : [];
+  }
+
+  private _fmt(v: number | undefined | null, digits = 0): string {
+    return v == null ? "–" : v.toLocaleString(getLanguage(this.hass), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  private _moreInfo(id?: string): void {
+    if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+
+  private _max(): number {
+    return Math.max(1, Number(this._config?.max_rows) || 5);
+  }
+
+  private _more(key: string, total: number) {
+    if (total <= this._max()) return nothing;
+    const open = !!this._open[key];
+    return html`<button class="more" data-more=${key} aria-expanded=${open} @click=${() => { this._open = { ...this._open, [key]: !open }; }}>
+      ${open ? this._t("show_less") : this._t("show_all", { n: total })}<ha-icon .icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon></button>`;
+  }
+
+  private _cut<T>(key: string, rows: T[]): T[] {
+    return this._open[key] ? rows : rows.slice(0, this._max());
+  }
+
+  private _tiles(e: RadarEntities) {
+    return html`<div class="tiles">${TILES.filter((t) => e.profile[t.key]).map((t) => {
+      const id = e.profile[t.key];
+      const fresh = t.key === "known_supporters" ? this._num(e.profile.new_supporters) : 0;
+      return html`<button class="tile" style="--tc:${t.color}" data-key=${t.key} @click=${() => this._moreInfo(id)}>
+        <span class="t-icon"><ha-icon .icon=${t.icon}></ha-icon></span>
+        <span class="t-val">${this._fmt(this._num(id))}</span>
+        <span class="t-name">${this._t(t.key)}</span>
+        ${fresh ? html`<span class="badge">+${fresh}</span>` : nothing}
+      </button>`;
+    })}</div>`;
+  }
+
+  private _chart(e: RadarEntities) {
+    const current = this._num(e.profile[this._metric]);
+    const past = this._hist[this._metric] ?? [];
+    const pts = current == null ? past : [...past, { t: Date.now(), v: current }];
+    const enough = past.length > 1;
+    const diff = enough ? pts[pts.length - 1]!.v - pts[0]!.v : undefined;
+    const lang = getLanguage(this.hass);
+    let plot: unknown = html`<div class="empty">${this._loaded ? this._t("history_building") : ""}</div>`;
+    if (enough) {
+      const W = 320, H = 100;
+      const t0 = pts[0]!.t, t1 = pts[pts.length - 1]!.t;
+      let lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
+      const min = lo, max = hi;
+      const pad = (hi - lo) * 0.12 || 1;
+      lo -= pad; hi += pad;
+      const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * W;
+      const y = (v: number) => H - ((v - lo) / (hi - lo)) * H;
+      const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
+      const date = (t: number) => new Date(t).toLocaleDateString(lang, { day: "numeric", month: "short" });
+      plot = html`<div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label=${`${this._t(this._metric)}: ${this._fmt(pts[0]!.v)} → ${this._fmt(pts[pts.length - 1]!.v)}`}>
+          ${[max, min].map((v) => svg`<line class="grid" x1="0" x2=${W} y1=${y(v)} y2=${y(v)}></line>`)}
+          <path class="area" d=${`${d} L${W},${H} L0,${H} Z`}></path><path class="line" d=${d}></path></svg>
+        <span class="lab top">${this._fmt(max)}</span>${max !== min ? html`<span class="lab bottom">${this._fmt(min)}</span>` : nothing}</div>
+        <div class="dates"><span>${date(t0)}</span><span>${this._t("now")}</span></div>`;
+    }
+    return html`<section class="block chart">
+      <div class="bar">
+        <div class="chips">${(["followers", "total_plays"] as const).map((m) => html`<button class="chip ${m === this._metric ? "on" : ""}" data-metric=${m} aria-pressed=${m === this._metric}
+          @click=${() => { this._metric = m; }}>${this._t(m)}</button>`)}</div>
+        <div class="chips">${RANGES.map((r) => html`<button class="chip ${r === this._days ? "on" : ""}" data-days=${r} aria-pressed=${r === this._days}
+          @click=${() => { this._days = r; }}>${r} ${this._t("days_short")}</button>`)}</div>
+      </div>
+      ${diff != null ? html`<div class="diff ${diff < 0 ? "down" : ""}"><b>${diff > 0 ? "+" : ""}${this._fmt(diff)}</b> ${this._t("since", { date: new Date(pts[0]!.t).toLocaleDateString(lang, { day: "numeric", month: "long" }) })}</div>` : nothing}
+      ${plot}</section>`;
+  }
+
+  private _head(icon: string, title: string, right: unknown = nothing) {
+    return html`<div class="bar"><h3><ha-icon .icon=${icon}></ha-icon>${title}</h3>${right}</div>`;
+  }
+
+  private _tracks(e: RadarEntities) {
+    const rows = e.tracks.map((t) => ({ ...t, p: this._num(t.plays), l: this._num(t.like_rate) }));
+    if (!rows.length) return nothing;
+    const val = (r: (typeof rows)[number]) => (this._sort === "plays" ? r.p : r.l);
+    rows.sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1) || a.name.localeCompare(b.name));
+    const top = val(rows[0]!) || 1;
+    return html`<section class="block tracks">
+      ${this._head("mdi:music-box-multiple", this._t("tracks"), html`<div class="chips">${(["like_rate", "plays"] as const).map((s) => html`<button class="chip ${s === this._sort ? "on" : ""}"
+        data-sort=${s} aria-pressed=${s === this._sort} @click=${() => { this._sort = s; }}>${this._t(s)}</button>`)}</div>`)}
+      ${this._cut("tracks", rows).map((r) => html`<button class="track" @click=${() => this._moreInfo(this._sort === "plays" ? r.plays : r.like_rate)}>
+        <span class="tr-top"><span class="tr-name">${shortTitle(r.name)}</span>
+          <b>${this._sort === "plays" ? this._fmt(r.p) : r.l == null ? "–" : `${this._fmt(r.l, 1)} %`}</b></span>
+        <span class="meter"><i style="width:${Math.max(0, Math.min(100, ((val(r) ?? 0) / top) * 100))}%"></i></span>
+        <span class="tr-sub">${this._sort === "plays" ? `${this._t("like_rate")} ${r.l == null ? "–" : `${this._fmt(r.l, 1)} %`}` : `${this._fmt(r.p)} Plays`}</span>
+      </button>`)}
+      ${this._more("tracks", rows.length)}
+    </section>`;
+  }
+
+  private _supporters(e: RadarEntities) {
+    const id = e.profile[this._list];
+    const rows = this._rows<SupporterRow>(id);
+    const total = this._num(id);
+    return html`<section class="block supporters">
+      ${this._head("mdi:account-heart", this._t("supporters"))}
+      <div class="chips">${LISTS.filter((l) => e.profile[l]).map((l) => html`<button class="chip ${l === this._list ? "on" : ""}" data-list=${l} aria-pressed=${l === this._list}
+        @click=${() => { this._list = l; }}>${this._t(`tab_${l}`)}<em>${this._fmt(this._num(e.profile[l]))}</em></button>`)}</div>
+      ${rows.length ? this._cut("supporters", rows).map((r) => {
+        const link = safeLink(r.url);
+        const inner = html`<span class="avatar">${[...(r.name ?? "?")][0]?.toUpperCase()}</span>
+          <span class="who"><b>${r.name}</b><small>${r.followers == null ? this._t("followers_unknown") : `${this._fmt(r.followers)} ${this._t("followers")}`}</small></span>
+          ${r.new_since ? html`<span class="pill new">${this._t("new")}</span>` : nothing}
+          <span class="pill" title=${[...new Set([...(r.liked ?? []), ...(r.reposted ?? [])])].join(", ")}>${r.reposted?.length ? html`<ha-icon icon="mdi:repeat"></ha-icon>` : nothing}${supportedTracks(r) === 1 ? this._t("one_track") : this._t("n_tracks", { n: supportedTracks(r) })}</span>`;
+        return link ? html`<a class="person" href=${link} target="_blank" rel="noopener noreferrer">${inner}</a>` : html`<div class="person">${inner}</div>`;
+      }) : html`<div class="empty small">${this._t(total == null ? "waiting" : this._list === "new_supporters" ? "no_new" : "none")}</div>`}
+      ${this._more("supporters", rows.length)}
+      ${this._open.supporters && total != null && total > rows.length ? html`<div class="note">${this._t("top_only", { n: rows.length, total: this._fmt(total) })}</div>` : nothing}
+    </section>`;
+  }
+
+  private _hotspots(e: RadarEntities) {
+    const rows = this._rows<HotspotRow>(e.profile.comment_hotspots);
+    if (!rows.length) return nothing;
+    const groups = new Map<string, HotspotRow[]>();
+    for (const r of rows) groups.set(r.track, [...(groups.get(r.track) ?? []), r]);
+    return html`<section class="block hotspots">
+      ${this._head("mdi:fire", this._t("hotspots"))}
+      <div class="note">${this._t("hotspots_hint")}</div>
+      ${this._cut("hotspots", [...groups]).map(([track, spots]) => html`<div class="spot"><span class="tr-name">${shortTitle(track)}</span>
+        <span class="chips">${spots.map((s) => {
+          const link = hotspotLink(s);
+          const body = html`<ha-icon icon="mdi:play"></ha-icon>${s.start}<em>${s.people}</em>`;
+          const label = this._t("spot_label", { start: s.start, end: s.end, n: s.people });
+          return link ? html`<a class="chip" href=${link} target="_blank" rel="noopener noreferrer" title=${label} aria-label=${label}>${body}</a>` : html`<span class="chip" title=${label}>${body}</span>`;
+        })}</span></div>`)}
+      ${this._more("hotspots", groups.size)}
+    </section>`;
+  }
+
+  protected render() {
+    if (!this._config || !this.hass) return nothing;
+    const c = this._config;
+    const e = this._entities();
+    const found = !!e.profile.followers;
+    const st = found ? this.hass.states[e.profile.followers!] : undefined;
+    const offline = found && (!st || UNAVAILABLE.includes(st.state));
+    const fresh = this._num(e.profile.new_supporters) ?? 0;
+    const sub = !found ? this._t("not_found") : offline ? this._t("unavailable") : fresh === 1 ? this._t("one_new") : fresh > 1 ? this._t("n_new", { n: fresh })
+      : this._t("summary", { n: this._fmt(this._num(e.profile.tracks)) });
+    return html`<ha-card class="radar ${offline || !found ? "unavailable" : ""} anim-${c.animations ?? "full"}" style="--hcc-accent-c:${ACCENT}">
+      <div class="glow"><div class="blob b1"></div><div class="blob b2"></div></div>
+      <div class="head"><span class="h-icon"><ha-icon icon="mdi:radar"></ha-icon></span>
+        <span class="head-text"><span class="h-title">${c.title ?? "Track Radar"}</span><span class="h-sub">${sub}</span></span></div>
+      ${found ? html`${this._tiles(e)}
+        ${c.show_chart === false ? nothing : this._chart(e)}
+        ${c.show_tracks === false ? nothing : this._tracks(e)}
+        ${c.show_supporters === false ? nothing : this._supporters(e)}
+        ${c.show_hotspots === false ? nothing : this._hotspots(e)}
+        <div class="note source">${this._t("source")}</div>` : nothing}
+    </ha-card>`;
+  }
+
+  static styles = [cardStyles, css`
+    ha-card.radar { gap: 12px; container-type: inline-size; height: auto; }
+    .head { display: flex; align-items: center; gap: 10px; }
+    .h-icon { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .head-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .h-title { font-size: 17px; font-weight: 600; line-height: 1.2; }
+    .h-sub { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+    .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @container (max-width: 480px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .tile { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; padding: 10px; border: none; border-radius: 16px; cursor: pointer;
+      text-align: left; color: var(--primary-text-color); background: color-mix(in srgb, var(--tc) 10%, transparent); }
+    .t-icon { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 18%, transparent); }
+    .t-icon ha-icon { --mdc-icon-size: 20px; }
+    .t-val { font-size: 20px; font-weight: 700; line-height: 1.15; }
+    .t-name { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #1b1b1b; background: #66bb6a; }
+    .block { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: rgba(127,127,127,0.07); min-width: 0; }
+    .bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    h3 { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 600; }
+    h3 ha-icon { --mdc-icon-size: 19px; color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; box-sizing: border-box; padding: 4px 11px; border: none; border-radius: 99px; cursor: pointer; text-decoration: none;
+      font-size: 12.5px; font-weight: 600; color: var(--secondary-text-color); background: rgba(127,127,127,0.13); transition: background 0.25s, color 0.25s; }
+    .chip.on { color: var(--primary-text-color); background: color-mix(in srgb, var(--accent) 32%, transparent); }
+    .chip em { font-style: normal; font-weight: 700; opacity: 0.75; }
+    .chip ha-icon { --mdc-icon-size: 15px; color: var(--accent); }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .diff { font-size: 12.5px; color: var(--secondary-text-color); }
+    .diff b { font-size: 17px; color: #66bb6a; } .diff.down b { color: #ef5350; }
+    .plot { position: relative; }
+    .plot svg { display: block; width: 100%; height: 120px; }
+    .plot .grid { stroke: rgba(127,127,127,0.25); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+    .plot .line { fill: none; stroke: var(--accent); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+    .plot .area { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .lab { position: absolute; left: 0; font-size: 10.5px; color: var(--secondary-text-color); }
+    .lab.top { top: -4px; } .lab.bottom { bottom: -2px; }
+    .dates { display: flex; justify-content: space-between; font-size: 11px; color: var(--secondary-text-color); }
+    .empty { min-height: 80px; display: grid; place-items: center; text-align: center; font-size: 12.5px; color: var(--secondary-text-color); }
+    .empty.small { min-height: 48px; }
+    .track { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border: none; background: none; cursor: pointer; text-align: left; color: var(--primary-text-color); min-width: 0; }
+    .tr-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+    .tr-top b { flex: none; }
+    .tr-name { min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tr-sub { font-size: 11.5px; color: var(--secondary-text-color); }
+    .meter { height: 6px; border-radius: 3px; background: rgba(127,127,127,0.18); overflow: hidden; }
+    .meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.6s var(--ease-out); }
+    .person { display: flex; align-items: center; gap: 10px; min-height: 44px; min-width: 0; color: var(--primary-text-color); text-decoration: none; }
+    .avatar { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .who b { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who small { font-size: 11.5px; color: var(--secondary-text-color); }
+    .pill { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 600; color: var(--secondary-text-color); background: rgba(127,127,127,0.14); }
+    .pill ha-icon { --mdc-icon-size: 13px; }
+    .pill.new { color: #1b1b1b; background: #66bb6a; }
+    .spot { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+    .spot .tr-name { flex: 1 1 140px; }
+    .more { align-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 12px; border: none; background: none; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+    .more ha-icon { --mdc-icon-size: 18px; }
+    .note { font-size: 11.5px; color: var(--secondary-text-color); }
+    .source { text-align: right; opacity: 0.8; }
+  `];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "ha-track-radar-card": HaTrackRadarCard;
+  }
+}

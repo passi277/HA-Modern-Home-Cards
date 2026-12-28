@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.58.0 – Track Radar
+- Neue **Modern Track Radar Card** (`custom:ha-track-radar-card`) zur Integration Track Radar: Follower, Plays, bekannte Unterstützer und Superfans als Kacheln, Verlauf über 7/30/90 Tage, Track-Vergleich nach Like-Quote oder Plays, Unterstützerlisten mit Profil-Link und Kommentar-Hotspots mit Sprung zur Stelle – Sensoren werden automatisch gefunden
+
 ## 1.57.0 – Personen: fährt Auto
 - Presence Card: statt „Zuhause“/„Unterwegs“ erscheint ein **animiertes Auto**, solange das Handy der Person mit **Android Auto** verbunden ist – der Sensor der Companion App wird automatisch gefunden; je Person mit `driving: binary_sensor.…` änderbar oder mit `driving: false` abschaltbar
 

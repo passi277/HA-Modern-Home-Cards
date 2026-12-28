@@ -1,0 +1,58 @@
+import type { HomeAssistant } from "./types";
+
+/** Sensoren des Profils (translation_key der Integration track_radar) */
+export const PROFILE_KEYS = ["followers", "tracks", "total_plays", "known_supporters", "new_supporters", "superfans", "comment_hotspots"] as const;
+export type ProfileKey = (typeof PROFILE_KEYS)[number];
+
+export interface RadarTrack { device: string; name: string; plays?: string; like_rate?: string }
+export interface RadarEntities { profile: Partial<Record<ProfileKey, string>>; tracks: RadarTrack[] }
+
+export interface SupporterRow { name: string; url: string | null; followers: number | null; liked: string[]; reposted: string[]; new_since: string | null }
+export interface HotspotRow { track: string; url: string | null; start: string; end: string; people: number }
+
+/** Sammelt die Entitäten der Integration. Bei mehreren Profilen entscheidet `entity`. */
+export const radarEntities = (hass: HomeAssistant, entity?: string): RadarEntities => {
+  const all = Object.entries(hass.entities ?? {}).filter(([, e]) => (e as any).platform === "track_radar") as [string, any][];
+  const wanted = entity ? all.find(([id]) => id === entity)?.[1].device_id : undefined;
+  const device = wanted ?? all.find(([, e]) => e.translation_key === "followers")?.[1].device_id;
+  const profile: RadarEntities["profile"] = {};
+  const tracks = new Map<string, RadarTrack>();
+  for (const [id, e] of all) {
+    if (!id.startsWith("sensor.")) continue;
+    const key = e.translation_key as string;
+    if (e.device_id === device) {
+      if ((PROFILE_KEYS as readonly string[]).includes(key)) profile[key as ProfileKey] = id;
+      continue;
+    }
+    if (key !== "plays" && key !== "like_rate") continue;
+    const dev = hass.devices?.[e.device_id] as any;
+    if (dev?.via_device_id && dev.via_device_id !== device) continue;
+    const t: RadarTrack = tracks.get(e.device_id) ?? { device: e.device_id, name: dev?.name_by_user ?? dev?.name ?? id };
+    t[key] = id;
+    tracks.set(e.device_id, t);
+  }
+  return { profile, tracks: [...tracks.values()] };
+};
+
+/** Nur echte Profil-/Track-Adressen verlinken – die Daten stammen von fremden Accounts. */
+export const safeLink = (url: unknown): string | undefined => {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === "https:" && (u.hostname === "soundcloud.com" || u.hostname.endsWith(".soundcloud.com")) ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Track-Adresse mit Sprungmarke („1:15“ → #t=1:15) */
+export const hotspotLink = (row: HotspotRow): string | undefined => {
+  const base = safeLink(row.url);
+  return base && /^\d+:\d\d$/.test(row.start) ? `${base.split("#")[0]}#t=${row.start}` : base;
+};
+
+/** Anzahl verschiedener Tracks, die ein Account unterstützt */
+export const supportedTracks = (r: SupporterRow): number => new Set([...(r.liked ?? []), ...(r.reposted ?? [])]).size;
+
+/** „[FREE DL]“ & Co. kosten in Listen nur Platz */
+export const shortTitle = (title: string): string =>
+  title.replace(/\s*[[(]\s*free\s*(dl|download)\s*[\])]\s*/gi, " ").replace(/\s{2,}/g, " ").trim() || title;
