@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.61.0 – Track Radar: Vergleich, Trends, Vorher/Nachher, Orte, Playlists
+- **Szene & Tags**: neue Ansichten **Kombis** (Tag-Paare, die besser laufen), **Trends** (steigende und fallende Tags, BPM und Edits je Monat, beliebte Edit-Vorlagen) und **Vergleich** (was gut laufende Artists ähnlicher Größe anders machen, Upload-Tage)
+- **Tags geändert: vorher/nachher** – Plays pro Tag vor und nach einer Tag-Änderung, verglichen mit den unveränderten Tracks (abschaltbar mit `show_changes: false`)
+- **Wer dir folgt und woher** – bekannte Follower, Städte und Länder als Summen (`show_audience: false`)
+- **Passende Playlists** aus der Szene (`show_playlists: false`)
+- Kombis, Trends und die neuen Bereiche brauchen die Integration ab 0.4.0
+
 ## 1.60.0 – Track Radar: Unterstützer aufklappen
 - Track Radar Card: Unterstützer antippen zeigt, **welche Tracks** die Person gelikt oder repostet hat, mit Link zum Track und zum Profil
 

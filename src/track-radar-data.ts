@@ -2,7 +2,8 @@ import type { HomeAssistant } from "./types";
 
 /** Sensoren des Profils (translation_key der Integration track_radar) */
 export const PROFILE_KEYS = ["followers", "tracks", "total_plays", "known_supporters", "new_supporters", "superfans", "comment_hotspots",
-  "scene_tracks", "scene_tags", "niche_tags", "tag_suggestions", "tag_mistakes"] as const;
+  "scene_tracks", "scene_tags", "niche_tags", "tag_suggestions", "tag_mistakes",
+  "tag_trends", "tag_combos", "tag_changes", "known_followers", "places", "playlists"] as const;
 export type ProfileKey = (typeof PROFILE_KEYS)[number];
 
 export interface RadarTrack { device: string; name: string; plays?: string; like_rate?: string }
@@ -16,6 +17,24 @@ export interface TagRow { tag: string; tracks: number; artists: number; ratio: n
 export interface TagAdvice { tag: string; reason: string; status: TagStatus; ratio: number | null; tracks: number | null }
 export interface TagMistake { found: string[]; suggestion: string }
 export interface AdviceRow { track: string; url: string | null; tags: TagAdvice[]; review: TagAdvice[]; mistakes: TagMistake[]; enough: boolean }
+
+export interface ComboRow { tags: string[]; tracks: number; ratio: number | null; own_tracks: number }
+export interface TrendRow { tag: string; status: "rising" | "falling"; recent: number; earlier: number }
+export interface MonthRow { month: string; tracks: number; bpm: { value: number | null }; edits: number | null }
+export interface TemplateRow { song: string; artists: number }
+export interface Contrast { feature: string; status: string; top: { value: number | null }; rest: { value: number | null } }
+export interface Weekday { weekday: number; ratio: number | null; status: TagStatus }
+export interface Peers { artists: number; top_artists: number; features: Contrast[]; weekdays: Weekday[]; tags: Contrast[] }
+export interface ChangeRow { track: string; url: string | null; changed_at: string; added: string[]; removed: string[]; days: number; final: boolean; before: number | null; after: number | null; ratio: number | null; others: number | null; status: string }
+export interface FollowerRow { name: string; url: string | null; followers: number | null; tracks: number }
+export interface PlaceRow { place: string; people: number; followers: number; supporters: number }
+export interface PlaylistRow { title: string; url: string | null; likes: number | null; tracks: number; fit: number; updated: string | null; own_tracks: number }
+
+/** Wochentag 0 = Montag, kurz in der Sprache der Oberfläche */
+export const weekdayName = (day: number, lang: string): string => new Date(Date.UTC(2024, 0, 1 + day)).toLocaleDateString(lang, { weekday: "short", timeZone: "UTC" });
+
+/** „2026-08“ → „Aug.“ */
+export const monthName = (month: string, lang: string): string => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang, { month: "short", timeZone: "UTC" });
 
 /** Tags zum Einfügen bei SoundCloud: mehrteilige in Anführungszeichen */
 export const tagText = (tags: TagAdvice[]): string =>

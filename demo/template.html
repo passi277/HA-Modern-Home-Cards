@@ -1053,6 +1053,29 @@
       add(P + "szene", "scene_tracks", "radar_profile", 812, { scanned_at: "2026-01-05T10:00:00+00:00", coverage: 96 });
       add(P + "tag_check", "scene_tags", "radar_profile", tags.length, { rows: tags });
       add(P + "nischen", "niche_tags", "radar_profile", 1, { rows: [tags[0]] });
+      const iso = (d) => new Date(Date.now() - d * 864e5).toISOString();
+      add(P + "kombis", "tag_combos", "radar_profile", 1, { rows: [{ tags: ["Demo Techno", "Beispielcore"], tracks: 24, artists: 14, ratio: 2.3, low: 1.6, high: 3.1, status: "above", own_tracks: 1 }] });
+      add(P + "trends", "tag_trends", "radar_profile", 2, { recent_days: 60, rows: [
+        { tag: "Beispielcore", status: "rising", recent: 14.2, earlier: 5.1, artists: 40 }, { tag: "Muster", status: "falling", recent: 3.4, earlier: 9.8, artists: 33 }],
+        months: [["2026-05", 310, 158, 22], ["2026-06", 342, 160, 25], ["2026-07", 365, 161, 31]].map(([month, tracks, value, edits]) => ({ month, tracks, artists: 200, bpm: { artists: 180, value, low: value - 1, high: value + 1 }, edits })),
+        templates: [{ song: "Beispielband - Mustersong", artists: 5 }] });
+      const side = (value) => ({ artists: 30, value, low: value, high: value });
+      const vs = (feature, a, b, status) => ({ feature, status, top: side(a), rest: side(b) });
+      states[P + "szene"].attributes.peers = { artists: 160, tracks: 420, top_artists: 40,
+        features: [vs("tag_count", 14, 9, "different"), vs("minutes", 4.2, 4.6, "unclear"), vs("free_download", 55, 38, "unclear")],
+        tags: [vs("Demo Techno", 62, 31, "different")],
+        weekdays: [0.8, 0.9, 1, 1.1, 1.6, 1.2, 0.7].map((ratio, weekday) => ({ weekday, tracks: 40, artists: 30, ratio, low: ratio, high: ratio, status: weekday === 4 ? "above" : "unclear" })) };
+      add(P + "tag_aenderungen", "tag_changes", "radar_profile", 2, { ready_from: iso(20), rows: [
+        { track: titles[0], url: url("demo/betonherz"), changed_at: iso(12), added: ["Demo Techno"], removed: ["Demo", "Techno"], days: 12, final: false, before: 18.4, after: 31.2, ratio: 1.7, others: 1.1, controls: 5, status: "above" },
+        { track: titles[1], url: null, changed_at: iso(3), added: ["Schranz"], removed: [], days: 3, final: false, before: 9.1, after: null, ratio: null, others: null, controls: 0, status: "waiting" }] });
+      add(P + "bekannte_follower", "known_followers", "radar_profile", 2, { read: 1200, rows: [
+        { name: "DJ Beispiel", url: url("demo-0"), followers: 48200, tracks: 3 }, { name: "Muster Records", url: url("demo-1"), followers: 21500, tracks: 0 }] });
+      const place = (name, people) => ({ place: name, people, followers: people, supporters: 1 });
+      add(P + "staedte", "places", "radar_profile", 3, { sample: { people: 1300, with_city: 610, with_country: 720 },
+        rows: [place("Musterstadt", 34), place("Beispielhausen", 21), place("Demoburg", 8)], countries: [place("Demoland", 410), place("Testland", 96)] });
+      add(P + "playlists", "playlists", "radar_profile", 2, { rows: [
+        { title: "Demo Schranz Selection", url: url("demo-1/sets/demo"), likes: 830, tracks: 64, fit: 81, updated: "2026-12-01", own_tracks: 1 },
+        { title: "Beispiel Bunker", url: url("demo-2/sets/demo"), likes: 210, tracks: 40, fit: 45, updated: "2026-11-20", own_tracks: 0 }] });
       add(P + "tag_fehler", "tag_mistakes", "radar_profile", 1, { rows: [{ track: titles[0], url: url("demo/betonherz"), found: ["Demo", "Techno"], suggestion: "Demo Techno" }] });
       add(P + "tag_tipps", "tag_suggestions", "radar_profile", 2, { rows: [
         { track: titles[0], url: url("demo/betonherz"), tags: [adv("Demo Techno", "joined", 1.4, 210), adv("Schranz", "keep", 1, 640), adv("Beispielcore", "above", 1.9, 64), adv("Muster", "fits", 1.1, 120)], review: [adv("Attrappe", "below", 0.6, 75)], mistakes: [], enough: false },

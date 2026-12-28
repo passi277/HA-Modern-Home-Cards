@@ -673,7 +673,9 @@ type: custom:ha-system-card
 Zur Integration **Track Radar** (`track_radar`): **Follower, Plays, bekannte Unterstützer und Superfans** als Kacheln, **Verlauf**
 über 7, 30 oder 90 Tage aus der Langzeitstatistik, **Track-Vergleich** nach Like-Quote oder Plays, Listen **Bekannt / Neu / Superfans**
 zum Aufklappen (welcher Track, gelikt oder repostet, Link zum Profil) und **Kommentar-Hotspots**, die direkt zur Stelle im Track springen. Ab Integration 0.3.0 kommen **Tag-Empfehlungen je Track**
-(zum Kopieren), **Tag-Check**, **Nischen** und Hinweise auf falsch getrennte Tags dazu. Alle Sensoren werden automatisch gefunden.
+(zum Kopieren), **Tag-Check**, **Nischen**, **Vergleich** mit Artists ähnlicher Größe und Hinweise auf falsch getrennte Tags dazu.
+Ab 0.4.0 zeigt sie **Tag-Kombinationen**, **Trends je Monat**, **vorher/nachher bei geänderten Tags**, **bekannte Follower mit Städten
+und Ländern** (nur Summen) und **passende Playlists**. Alle Sensoren werden automatisch gefunden.
 
 ```yaml
 type: custom:ha-track-radar-card
@@ -681,7 +683,7 @@ type: custom:ha-track-radar-card
 # entity: sensor.mein_profil_follower   # nur bei mehreren Profilen
 # days: 30               # 7, 30 oder 90
 # max_rows: 5            # Zeilen je Liste, Rest über „Alle anzeigen“
-# show_chart: false      # ebenso show_tracks, show_scene, show_supporters, show_hotspots
+# show_chart: false      # ebenso show_tracks, show_scene, show_changes, show_supporters, show_audience, show_playlists, show_hotspots
 ```
 
 ## Modern Weather Card (Wetter)

@@ -1494,7 +1494,12 @@ export interface TrackRadarCardConfig {
   show_tracks?: boolean;
   show_supporters?: boolean;
   show_hotspots?: boolean;
-  /** Tag-Empfehlungen, Tag-Check und Nischen (Integration ab 0.3.0) */
+  /** Tag-Empfehlungen, Tag-Check, Nischen, Kombinationen, Trends und Vergleich */
   show_scene?: boolean;
+  /** Vorher/Nachher bei geänderten Tags (Integration ab 0.4.0) */
+  show_changes?: boolean;
+  /** Bekannte Follower, Städte und Länder */
+  show_audience?: boolean;
+  show_playlists?: boolean;
   animations?: "full" | "reduced" | "off";
 }

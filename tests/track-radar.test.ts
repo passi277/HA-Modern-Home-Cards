@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hotspotLink, isNewTag, tagText, radarEntities, safeLink, shortTitle, supportedTracks, supporterActions } from "../src/track-radar-data";
+import { hotspotLink, isNewTag, monthName, tagText, weekdayName, radarEntities, safeLink, shortTitle, supportedTracks, supporterActions } from "../src/track-radar-data";
 
 const ent = (device_id: string, translation_key: string, platform = "track_radar") => ({ device_id, translation_key, platform });
 const hass = {
@@ -45,6 +45,11 @@ describe("Track Radar", () => {
     const t = (tag: string, reason: string) => ({ tag, reason, status: "unclear" as const, ratio: null, tracks: null });
     expect(tagText([t("Schranz", "keep"), t("Hard Techno", "joined")])).toBe('Schranz "Hard Techno"');
     expect([t("a", "keep"), t("b", "keep_unproven"), t("c", "above")].map(isNewTag)).toEqual([false, false, true]);
+  });
+  it("nennt Wochentag und Monat in der Sprache der Oberfläche", () => {
+    expect([0, 6].map((d) => weekdayName(d, "de"))).toEqual(["Mo", "So"]);
+    expect(weekdayName(0, "en")).toBe("Mon");
+    expect(monthName("2026-08", "en")).toBe("Aug");
   });
   it("zählt Tracks einmal und kürzt Titel", () => {
     expect(supportedTracks({ name: "", url: null, followers: 1, liked: ["A", "B"], reposted: ["A"], new_since: null })).toBe(2);

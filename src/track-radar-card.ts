@@ -5,14 +5,14 @@ import { getLanguage, localize } from "./localize/localize";
 import { cardStyles } from "./styles";
 import { DOCS_URL } from "./shared";
 import { UNAVAILABLE } from "./utils";
-import { hotspotLink, isNewTag, radarEntities, safeLink, shortTitle, supportedTracks, supporterActions, tagText, type AdviceRow, type HotspotRow, type TagMistake, type TagRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
+import { hotspotLink, isNewTag, monthName, radarEntities, weekdayName, safeLink, shortTitle, supportedTracks, supporterActions, tagText, type AdviceRow, type ChangeRow, type ComboRow, type Contrast, type FollowerRow, type HotspotRow, type MonthRow, type Peers, type PlaceRow, type PlaylistRow, type TagMistake, type TagRow, type TemplateRow, type TrendRow, type ProfileKey, type RadarEntities, type SupporterRow } from "./track-radar-data";
 import "./track-radar-editor";
 
 (window as any).customCards = (window as any).customCards || [];
 (window as any).customCards.push({
   type: "ha-track-radar-card",
   name: "Modern Track Radar Card",
-  description: "SoundCloud-Auswertung zur Integration Track Radar: Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Superfans, Kommentar-Hotspots und Tag-Empfehlungen aus der Szene – alles automatisch erkannt (HA Modern Home Cards).",
+  description: "SoundCloud-Auswertung zur Integration Track Radar: Follower, Plays, Verlauf, Track-Vergleich, Unterstützer, Superfans, Kommentar-Hotspots Tag-Empfehlungen und Trends aus der Szene, Vorher/Nachher bei Tags, Orte und Playlists – alles automatisch erkannt (HA Modern Home Cards).",
   preview: true,
   documentationURL: DOCS_URL,
 });
@@ -21,8 +21,10 @@ const ACCENT = "#ff7043";
 const RANGES = [7, 30, 90] as const;
 const LISTS = ["known_supporters", "new_supporters", "superfans"] as const;
 type List = (typeof LISTS)[number];
-const SCENE = ["tag_suggestions", "scene_tags", "niche_tags"] as const;
+const SCENE = ["tag_suggestions", "scene_tags", "niche_tags", "tag_combos", "tag_trends", "peers"] as const;
 type Scene = (typeof SCENE)[number];
+const AUDIENCE = ["known_followers", "cities", "countries"] as const;
+type Audience = (typeof AUDIENCE)[number];
 type Metric = "followers" | "total_plays";
 type Point = { t: number; v: number };
 
@@ -44,6 +46,7 @@ export class HaTrackRadarCard extends LitElement {
   @state() private _list: List = "known_supporters";
   @state() private _sort: "like_rate" | "plays" = "like_rate";
   @state() private _scene: Scene = "tag_suggestions";
+  @state() private _audience: Audience = "known_followers";
   @state() private _track?: string;
   @state() private _copied = false;
   @state() private _open: Record<string, boolean> = {};
@@ -332,21 +335,134 @@ export class HaTrackRadarCard extends LitElement {
       ${this._more("scene", rows.length)}`;
   }
 
+  private _combos(rows: ComboRow[]) {
+    return html`<div class="note">${this._t("combo_hint")}</div>
+      ${this._cut("combos", rows).map((r) => html`<div class="tag-row">
+        <span class="who"><b class="wrap">${r.tags.join(" + ")}</b><small>${this._fmt(r.tracks)} Tracks${r.own_tracks ? ` · ${this._t("own", { n: r.own_tracks })}` : ""}</small></span>
+        <span class="pill above">${this._ratio(r.ratio)}</span></div>`)}
+      ${this._more("combos", rows.length)}`;
+  }
+
+  private _trends(id: string | undefined, rows: TrendRow[]) {
+    const a = (id && this.hass!.states[id]?.attributes) || {};
+    const months = (Array.isArray(a.months) ? a.months : []) as MonthRow[];
+    const songs = (Array.isArray(a.templates) ? a.templates : []) as TemplateRow[];
+    const lang = getLanguage(this.hass);
+    return html`<div class="note">${this._t("trend_hint", { n: a.recent_days ?? 60 })}</div>
+      ${rows.length ? this._cut("trends", rows).map((r) => html`<div class="tag-row">
+        <span class="who"><b>${r.tag}</b><small>${this._fmt(r.earlier, 1)} % → ${this._fmt(r.recent, 1)} %</small></span>
+        <span class="pill ${r.status === "rising" ? "above" : "below"}"><ha-icon .icon=${r.status === "rising" ? "mdi:trending-up" : "mdi:trending-down"}></ha-icon>${this._t(r.status)}</span></div>`)
+        : html`<div class="empty small">${this._t("no_trends")}</div>`}
+      ${this._more("trends", rows.length)}
+      ${months.length ? html`<h4>${this._t("months")}</h4><div class="table months"><span></span><span>Tracks</span><span>BPM</span><span>Edits</span>
+        ${months.map((m) => html`<b>${monthName(m.month, lang)}</b><span>${this._fmt(m.tracks)}</span><span>${this._fmt(m.bpm?.value)}</span><span>${m.edits == null ? "–" : `${this._fmt(m.edits)} %`}</span>`)}</div>` : nothing}
+      ${songs.length ? html`<h4>${this._t("templates")}</h4>${this._cut("songs", songs).map((x) => html`<div class="tag-row"><span class="who"><b class="wrap">${x.song}</b></span><span class="pill">${x.artists} Artists</span></div>`)}
+        ${this._more("songs", songs.length)}` : nothing}`;
+  }
+
+  private _peers(peers: Peers) {
+    const val = (c: Contrast, v: number | null): string => (v == null ? "–" : c.feature === "tag_count" ? this._fmt(v) : c.feature === "minutes" ? `${this._fmt(v, 1)} min` : `${this._fmt(v)} %`);
+    const row = (c: Contrast, name: string) => html`<b class="wrap">${name}${c.status === "different" ? html`<ha-icon icon="mdi:star" title=${this._t("clear")}></ha-icon>` : nothing}</b><span>${val(c, c.top.value)}</span><span>${val(c, c.rest.value)}</span>`;
+    const days = peers.weekdays.filter((d) => d.ratio != null);
+    const top = Math.max(1, ...days.map((d) => d.ratio!));
+    return html`<div class="note">${this._t("peer_hint", { n: peers.artists, top: peers.top_artists })}</div>
+      <div class="table peers"><span></span><span>${this._t("peer_top")}</span><span>${this._t("peer_rest")}</span>
+        ${peers.features.map((c) => row(c, this._t(`feature_${c.feature}`)))}
+        ${this._cut("peers", peers.tags).map((c) => row(c, `#${c.feature}`))}</div>
+      ${this._more("peers", peers.tags.length)}
+      <div class="note"><ha-icon icon="mdi:star"></ha-icon> ${this._t("clear")}</div>
+      ${days.length ? html`<h4>${this._t("weekdays")}</h4><div class="days">${peers.weekdays.map((d) => html`<span class="day ${d.status}">
+        <i style="height:${Math.round(((d.ratio ?? 0) / top) * 48)}px"></i><b>${this._ratio(d.ratio)}</b><small>${weekdayName(d.weekday, getLanguage(this.hass))}</small></span>`)}</div>
+        <div class="note">${this._t(days.some((d) => d.status === "above" || d.status === "below") ? "days_clear" : "days_unclear")}</div>` : nothing}`;
+  }
+
+  private _changes(e: RadarEntities) {
+    const id = e.profile.tag_changes;
+    if (!id) return nothing;
+    const rows = this._rows<ChangeRow>(id);
+    const ready = this.hass!.states[id]?.attributes.ready_from;
+    const lang = getLanguage(this.hass);
+    const date = (x: string): string => new Date(x).toLocaleDateString(lang, { day: "numeric", month: "long" });
+    const waiting = !ready || new Date(ready).getTime() > Date.now();
+    return html`<section class="block changes">
+      ${this._head("mdi:tag-arrow-right", this._t("changes"))}
+      ${waiting ? html`<div class="mistake"><ha-icon icon="mdi:timer-sand"></ha-icon><span>${ready ? this._t("changes_wait", { date: date(ready) }) : this._t("waiting")}</span></div>` : nothing}
+      ${rows.length ? this._cut("changes", rows).map((r) => html`<div class="change">
+        <div class="tag-row"><span class="who"><b>${shortTitle(r.track)}</b><small>${date(r.changed_at)}</small></span>
+          <span class="pill ${r.status === "above" || r.status === "below" ? r.status : ""}">${r.status === "above" || r.status === "below" || r.status === "unclear" ? this._ratio(r.ratio) : this._t(`change_${r.status}`)}</span></div>
+        <div class="tags">${r.added.map((x) => html`<span class="tag new"><ha-icon icon="mdi:plus"></ha-icon>${x}</span>`)}${r.removed.map((x) => html`<span class="tag gone">${x}</span>`)}</div>
+        ${r.before != null && r.after != null ? html`<div class="note">${this._t("change_rate", { a: this._fmt(r.before, 1), b: this._fmt(r.after, 1) })}${r.others != null ? ` ${this._t("change_others", { n: this._ratio(r.others) })}` : ""}${r.final ? "" : ` ${this._t("change_running", { n: r.days })}`}</div>` : nothing}
+        ${r.status === "above" || r.status === "below" || r.status === "unclear" ? html`<div class="note"><b>${this._t(`change_${r.status}`)}</b></div>` : nothing}</div>`)
+        : waiting ? nothing : html`<div class="empty small">${this._t("no_changes")}</div>`}
+      ${this._more("changes", rows.length)}
+    </section>`;
+  }
+
+  private _audienceBlock(e: RadarEntities) {
+    const { known_followers, places } = e.profile;
+    if (!known_followers && !places) return nothing;
+    const a = (places && this.hass!.states[places]?.attributes) || {};
+    const followers = this._rows<FollowerRow>(known_followers);
+    const towns = this._audience === "cities" ? this._rows<PlaceRow>(places) : ((Array.isArray(a.countries) ? a.countries : []) as PlaceRow[]);
+    const most = Math.max(1, ...towns.map((t) => t.people));
+    const known = this._num(known_followers);
+    const list = this._audience === "known_followers"
+      ? followers.length ? html`${this._cut("audience", followers).map((r) => {
+          const link = safeLink(r.url);
+          const inner = html`<span class="avatar">${[...(r.name ?? "?")][0]?.toUpperCase()}</span>
+            <span class="who"><b>${r.name}</b><small>${this._fmt(r.followers)} ${this._t("followers")}</small></span>
+            ${r.tracks ? html`<span class="pill"><ha-icon icon="mdi:heart"></ha-icon>${r.tracks === 1 ? this._t("one_track") : this._t("n_tracks", { n: r.tracks })}</span>` : nothing}`;
+          return link ? html`<a class="person" href=${link} target="_blank" rel="noopener noreferrer">${inner}</a>` : html`<div class="person">${inner}</div>`;
+        })}${this._more("audience", followers.length)}` : html`<div class="empty small">${this._t(known == null ? "waiting" : "no_followers")}</div>`
+      : towns.length ? html`${this._cut("audience", towns).map((t) => html`<div class="track place"><span class="tr-top"><span class="tr-name">${t.place}</span><b>${t.people}</b></span>
+          <span class="meter"><i style="width:${(t.people / most) * 100}%"></i></span></div>`)}${this._more("audience", towns.length)}
+          <div class="note">${this._t("place_hint", { n: this._fmt(this._audience === "cities" ? a.sample?.with_city : a.sample?.with_country), all: this._fmt(a.sample?.people) })}</div>`
+        : html`<div class="empty small">${this._t(this._num(places) == null ? "waiting" : "no_places")}</div>`;
+    return html`<section class="block audience">
+      ${this._head("mdi:map-marker-account", this._t("audience"))}
+      <div class="chips">${AUDIENCE.map((s) => html`<button class="chip ${s === this._audience ? "on" : ""}" data-audience=${s} aria-pressed=${s === this._audience}
+        @click=${() => { this._audience = s; this._open = { ...this._open, audience: false }; }}>${this._t(`tab_${s}`)}</button>`)}</div>
+      ${list}</section>`;
+  }
+
+  private _playlists(e: RadarEntities) {
+    const id = e.profile.playlists;
+    if (!id) return nothing;
+    const rows = this._rows<PlaylistRow>(id);
+    return html`<section class="block playlists">
+      ${this._head("mdi:playlist-star", this._t("playlists"))}
+      <div class="note">${this._t("playlist_hint")}</div>
+      ${rows.length ? this._cut("playlists", rows).map((r) => {
+        const link = safeLink(r.url);
+        const inner = html`<span class="who"><b>${r.title}</b><small>${r.tracks} Tracks${r.likes == null ? "" : ` · ${this._fmt(r.likes)} Likes`}</small></span>
+          ${r.own_tracks ? html`<span class="pill new">${this._t("in_there")}</span>` : nothing}<span class="pill">${this._t("fit", { n: r.fit })}</span>`;
+        return link ? html`<a class="person" href=${link} target="_blank" rel="noopener noreferrer">${inner}</a>` : html`<div class="person">${inner}</div>`;
+      }) : html`<div class="empty small">${this._t(this._num(id) == null ? "waiting" : "no_playlists")}</div>`}
+      ${this._more("playlists", rows.length)}
+    </section>`;
+  }
+
   private _sceneBlock(e: RadarEntities) {
     const p = e.profile;
     if (!p.scene_tracks) return nothing;
     const used = this._num(p.scene_tracks);
     const a = this.hass!.states[p.scene_tracks]?.attributes ?? {};
     const mistakes = this._rows<TagMistake & { track: string }>(p.tag_mistakes);
-    const rows = this._rows<any>(p[this._scene]);
+    const peers = a.peers as Peers | null | undefined;
+    const has = (s: Scene): boolean => (s === "peers" ? !!peers : !!p[s]);
+    const rows = this._scene === "peers" ? [] : this._rows<any>(p[this._scene]);
     const date = a.scanned_at ? new Date(a.scanned_at).toLocaleDateString(getLanguage(this.hass), { day: "numeric", month: "long" }) : "";
     return html`<section class="block scene">
       ${this._head("mdi:tag-multiple", this._t("scene"))}
       ${mistakes.map((m) => html`<div class="mistake"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><span><b>${shortTitle(m.track)}</b><br>${this._t("mistake", { found: m.found.map((f) => `„${f}“`).join(" + "), tag: m.suggestion })}</span></div>`)}
       ${used == null ? html`<div class="empty small">${this._t("scanning")}</div>` : html`
-        <div class="chips">${SCENE.filter((s) => p[s]).map((s) => html`<button class="chip ${s === this._scene ? "on" : ""}" data-scene=${s} aria-pressed=${s === this._scene}
+        <div class="chips">${SCENE.filter(has).map((s) => html`<button class="chip ${s === this._scene ? "on" : ""}" data-scene=${s} aria-pressed=${s === this._scene}
           @click=${() => { this._scene = s; }}>${this._t(`tab_${s}`)}</button>`)}</div>
-        ${!rows.length ? html`<div class="empty small">${this._t("no_tags")}</div>` : this._scene === "tag_suggestions" ? this._advice(rows as AdviceRow[]) : this._tagRows(rows as TagRow[])}
+        ${this._scene === "peers" && peers ? this._peers(peers)
+          : this._scene === "tag_trends" ? this._trends(p.tag_trends, rows as TrendRow[])
+          : !rows.length ? html`<div class="empty small">${this._t(this._scene === "tag_combos" ? "no_combos" : "no_tags")}</div>`
+          : this._scene === "tag_suggestions" ? this._advice(rows as AdviceRow[])
+          : this._scene === "tag_combos" ? this._combos(rows as ComboRow[]) : this._tagRows(rows as TagRow[])}
         <div class="note">${this._t("scene_basis", { n: this._fmt(used), date })}${typeof a.coverage === "number" && a.coverage < 100 ? ` ${this._t("coverage", { n: a.coverage })}` : ""}</div>`}
     </section>`;
   }
@@ -369,7 +485,10 @@ export class HaTrackRadarCard extends LitElement {
         ${c.show_chart === false ? nothing : this._chart(e)}
         ${c.show_tracks === false ? nothing : this._tracks(e)}
         ${c.show_scene === false ? nothing : this._sceneBlock(e)}
+        ${c.show_changes === false ? nothing : this._changes(e)}
         ${c.show_supporters === false ? nothing : this._supporters(e)}
+        ${c.show_audience === false ? nothing : this._audienceBlock(e)}
+        ${c.show_playlists === false ? nothing : this._playlists(e)}
         ${c.show_hotspots === false ? nothing : this._hotspots(e)}
         <div class="note source">${this._t("source")}</div>` : nothing}
     </ha-card>`;
@@ -421,7 +540,7 @@ export class HaTrackRadarCard extends LitElement {
     .tr-sub { font-size: 11.5px; color: var(--secondary-text-color); }
     .meter { height: 6px; border-radius: 3px; background: rgba(127,127,127,0.18); overflow: hidden; }
     .meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.6s var(--ease-out); }
-    .person { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; min-width: 0; padding: 0; border: none; background: none; cursor: pointer; font: inherit; text-align: left; color: var(--primary-text-color); }
+    .person { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; min-width: 0; padding: 0; border: none; background: none; cursor: pointer; font: inherit; text-align: left; text-decoration: none; color: var(--primary-text-color); }
     .chev { flex: none; --mdc-icon-size: 18px; color: var(--secondary-text-color); }
     .actions { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px 44px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
     .action { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
@@ -445,6 +564,24 @@ export class HaTrackRadarCard extends LitElement {
     .tag-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
     .pill.above { color: #1b1b1b; background: #66bb6a; }
     .pill.below { color: #fff; background: #c62828; }
+    .tag.gone { text-decoration: line-through; opacity: 0.7; }
+    .who b.wrap { white-space: normal; }
+    .place { cursor: default; }
+    h4 { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+    .table { display: grid; gap: 7px 14px; font-size: 13px; align-items: baseline; }
+    .table.months { grid-template-columns: 1fr repeat(3, auto); }
+    .table.peers { grid-template-columns: minmax(0, 1fr) repeat(2, auto); }
+    .table > span { text-align: right; font-variant-numeric: tabular-nums; }
+    .table > b { font-weight: 500; overflow-wrap: anywhere; }
+    .table > span:nth-child(-n + 3), .table.months > span:nth-child(4) { font-size: 11.5px; color: var(--secondary-text-color); }
+    .table ha-icon, .note ha-icon { --mdc-icon-size: 13px; color: #ffb300; margin-left: 4px; }
+    .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; }
+    .day { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; }
+    .day i { display: block; width: 60%; border-radius: 4px 4px 0 0; background: rgba(127,127,127,0.4); }
+    .day.above i { background: #66bb6a; } .day.below i { background: #c62828; }
+    .day b { font-weight: 600; } .day small { color: var(--secondary-text-color); }
+    .change { display: flex; flex-direction: column; gap: 6px; }
+    .change + .change { padding-top: 8px; border-top: 1px solid rgba(127,127,127,0.2); }
     .mistake { display: flex; gap: 8px; padding: 9px 11px; border-radius: 12px; font-size: 12.5px; line-height: 1.4; background: color-mix(in srgb, #ffb300 18%, transparent); }
     .mistake ha-icon { flex: none; --mdc-icon-size: 19px; color: #ffb300; }
     .more { align-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 12px; border: none; background: none; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); }

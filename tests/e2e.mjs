@@ -1527,36 +1527,55 @@ colorFails.length ? fail(`Farbe folgt nicht dem Modus: ${colorFails.join(", ")}`
 {
   const R = (f, ...a) => p.evaluate(`(${f})(document.querySelector("ha-track-radar-card").shadowRoot, ...${JSON.stringify(a)})`);
   const click = async (sel) => { await R((r, x) => r.querySelector(x).click(), sel); await p.waitForTimeout(250); };
-  const info = await R((r) => ({ sub: r.querySelector(".h-sub").textContent.trim(), tiles: r.querySelectorAll(".tile").length, first: r.querySelector(".track .tr-name").textContent,
-    people: r.querySelectorAll(".person").length, line: !!r.querySelector(".plot .line"), diff: r.querySelector(".diff b")?.textContent, spots: [...r.querySelectorAll(".spot a")].map((a) => a.href) }));
+  const info = await R((r) => ({ sub: r.querySelector(".h-sub").textContent.trim(), tiles: r.querySelectorAll(".tile").length, first: r.querySelector(".tracks .tr-name").textContent,
+    people: r.querySelectorAll(".supporters .person").length, line: !!r.querySelector(".plot .line"), diff: r.querySelector(".diff b")?.textContent, spots: [...r.querySelectorAll(".spot a")].map((a) => a.href) }));
   info.tiles === 4 && info.people === 5 && info.line && /^\+/.test(info.diff) && info.first === "Stahlregen" && info.sub === "1 neuer Unterstützer diese Woche"
     ? ok(`Track Radar: ${info.sub}, 4 Kacheln, Verlauf ${info.diff}`) : fail(`Track Radar: ${JSON.stringify(info)}`);
   info.spots[0] === "https://soundcloud.com/demo/betonherz#t=1:15" ? ok("Track Radar: Hotspot springt zur Stelle") : fail(`Track Radar Hotspot: ${info.spots}`);
   await click('[data-sort="plays"]');
-  (await R((r) => r.querySelector(".track .tr-name").textContent)) === "Funkenflug (Demo Edit)" ? ok("Track Radar: nach Plays sortiert") : fail("Track Radar: Sortierung");
+  (await R((r) => r.querySelector(".tracks .tr-name").textContent)) === "Funkenflug (Demo Edit)" ? ok("Track Radar: nach Plays sortiert") : fail("Track Radar: Sortierung");
   await click('[data-more="supporters"]');
-  const all = await R((r) => r.querySelectorAll(".person").length);
+  const all = await R((r) => r.querySelectorAll(".supporters .person").length);
   await click('[data-list="new_supporters"]');
-  const fresh = await R((r) => [...r.querySelectorAll(".person .who b")].map((b) => b.textContent));
+  const fresh = await R((r) => [...r.querySelectorAll(".supporters .person .who b")].map((b) => b.textContent));
   all === 8 && fresh.join() === "DJ Beispiel" ? ok("Track Radar: alle anzeigen, Liste „Neu“") : fail(`Track Radar Listen: ${all} ${fresh}`);
   await click('[data-list="known_supporters"]');
-  await click(".person");
+  await click(".supporters .person");
   const act = await R((r) => ({ rows: [...r.querySelectorAll(".action")].map((a) => a.textContent.replace(/\s+/g, " ").trim()), track: r.querySelector(".action a")?.href, profile: r.querySelector(".profile")?.href, open: r.querySelectorAll(".actions").length }));
-  await click(".person");
+  await click(".supporters .person");
   const shut = await R((r) => !r.querySelector(".actions"));
   act.open === 1 && act.rows[0] === "Betonherz RepostetGelikt" && act.track === "https://soundcloud.com/demo/betonherz" && act.profile === "https://soundcloud.com/demo-0" && shut
     ? ok("Track Radar: Unterstützer aufklappen") : fail(`Track Radar Aufklappen: ${JSON.stringify(act)} ${shut}`);
   await click('[data-days="7"]');
   (await R((r) => !!r.querySelector(".plot .line"))) ? ok("Track Radar: 7-Tage-Verlauf") : fail("Track Radar: 7-Tage-Verlauf");
-  const adv = await R((r) => ({ tags: [...r.querySelectorAll(".tag")].map((t) => t.textContent.trim()), fresh: r.querySelectorAll(".tag.new").length, warn: r.querySelector(".mistake")?.textContent ?? "" }));
+  const adv = await R((r) => ({ tags: [...r.querySelectorAll(".scene .tag")].map((t) => t.textContent.trim()), fresh: r.querySelectorAll(".scene .tag.new").length, warn: r.querySelector(".scene .mistake")?.textContent ?? "" }));
   adv.tags.join() === "Demo Techno,Schranz,Beispielcore,Muster" && adv.fresh === 3 && /„Demo“ \+ „Techno“/.test(adv.warn) ? ok("Track Radar: Tag-Empfehlung und Tag-Fehler") : fail(`Track Radar Tags: ${JSON.stringify(adv)}`);
   await click("[data-copy]");
   /Kopiert/.test(await R((r) => r.querySelector("[data-copy]").textContent)) ? ok("Track Radar: Tags kopiert") : fail("Track Radar: Tags kopieren");
   await click('[data-scene="scene_tags"]');
-  const chk = await R((r) => [...r.querySelectorAll(".tag-row .pill")].map((x) => x.textContent.trim()));
+  const chk = await R((r) => [...r.querySelectorAll(".scene .tag-row .pill")].map((x) => x.textContent.trim()));
   await click('[data-scene="niche_tags"]');
-  const nic = await R((r) => [...r.querySelectorAll(".tag-row b")].map((x) => x.textContent));
+  const nic = await R((r) => [...r.querySelectorAll(".scene .tag-row b")].map((x) => x.textContent));
   chk.join() === "1,9×,1,4×,unklar,unklar,0,6×" && nic.join() === "Beispielcore" ? ok("Track Radar: Tag-Check und Nischen") : fail(`Track Radar Szene: ${chk} | ${nic}`);
+  const cnt = await R((r) => ({ scene: r.querySelectorAll(".scene .chip").length }));
+  await click('[data-scene="tag_combos"]');
+  const pair = await R((r) => r.querySelector(".scene .tag-row").textContent.replace(/\s+/g, " ").trim());
+  await click('[data-scene="tag_trends"]');
+  const tr = await R((r) => ({ pills: [...r.querySelectorAll(".scene .pill")].map((x) => x.textContent.trim()), months: r.querySelectorAll(".months b").length }));
+  cnt.scene === 6 && /Demo Techno \+ Beispielcore.*2,3×/.test(pair) && tr.pills.join() === "steigt,fällt,5 Artists" && tr.months === 3 ? ok("Track Radar: Kombis und Trends") : fail(`Track Radar Kombis/Trends: ${JSON.stringify([cnt, pair, tr])}`);
+  await click('[data-scene="peers"]');
+  const cmp = await R((r) => ({ cells: [...r.querySelectorAll(".peers > *")].slice(3, 9).map((x) => x.textContent.trim()), stars: r.querySelectorAll(".peers ha-icon").length, days: r.querySelectorAll(".day").length, fri: r.querySelector(".day.above small").textContent }));
+  cmp.cells.join("|") === "Tags pro Track|14|9|Länge|4,2 min|4,6 min" && cmp.stars === 2 && cmp.days === 7 && /^Fr/.test(cmp.fri) ? ok("Track Radar: Vergleich und Upload-Tag") : fail(`Track Radar Vergleich: ${JSON.stringify(cmp)}`);
+  const chg = await R((r) => ({ pills: [...r.querySelectorAll(".changes .pill")].map((x) => x.textContent.trim()), gone: r.querySelectorAll(".changes .tag.gone").length, text: r.querySelector(".change").textContent, wait: !!r.querySelector(".changes .mistake") }));
+  chg.pills.join() === "1,7×,misst noch" && chg.gone === 2 && /18,4 → 31,2 Plays pro Tag/.test(chg.text) && /12 von 28/.test(chg.text) && !chg.wait ? ok("Track Radar: Tags vorher/nachher") : fail(`Track Radar Änderungen: ${JSON.stringify(chg)}`);
+  const fol = await R((r) => r.querySelectorAll(".audience .person").length);
+  await click('[data-audience="cities"]');
+  const town = await R((r) => ({ first: r.querySelector(".place").textContent.replace(/\s+/g, " ").trim(), n: r.querySelectorAll(".place").length }));
+  await click('[data-audience="countries"]');
+  const land = await R((r) => r.querySelectorAll(".place").length);
+  fol === 2 && town.n === 3 && /Musterstadt ?34/.test(town.first) && land === 2 ? ok("Track Radar: Follower, Städte, Länder") : fail(`Track Radar Orte: ${JSON.stringify([fol, town, land])}`);
+  const pls = await R((r) => [...r.querySelectorAll(".playlists .person")].map((a) => `${a.getAttribute("href")} ${a.textContent.replace(/\s+/g, " ").trim()}`));
+  pls.length === 2 && /Du bist drin.*81 % passen/.test(pls[0]) && pls[0].startsWith("https://soundcloud.com/") ? ok("Track Radar: Playlists") : fail(`Track Radar Playlists: ${pls}`);
 }
 
 // System & Updates
